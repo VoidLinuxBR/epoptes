@@ -7,7 +7,7 @@
 pkgname=(chili-epoptes chili-epoptes-client)
 pkgbase=chili-epoptes
 _reponame=epoptes
-pkgver=20261128.0814
+pkgver=20261129.1536
 pkgrel=1
 pkgdesc='An opensource computer lab management and monitoring tool'
 arch=(any)
@@ -134,6 +134,8 @@ package_chili-epoptes-client() {
 	# wayvnc    -> observar/assistir em Hyprland/Sway/wlroots
 	# spectacle -> miniaturas em KDE Plasma Wayland
 	# xorg-xprop/xset/xwininfo -> sessoes X11
+	# xorg-xwayland -> o vncviewer (TigerVNC, X11) que recebe a transmissao
+	#                  do professor em sessoes Wayland
 	depends+=(
 		dbus
 		grim
@@ -144,6 +146,7 @@ package_chili-epoptes-client() {
 		wayvnc
 		xorg-xprop
 		xorg-xset
+		xorg-xwayland
 		xorg-xwininfo
 	)
 	# GNOME com Wayland: pacotes do proprio GNOME (sem eles o servidor avisa)

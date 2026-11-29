@@ -120,6 +120,8 @@ package_voidbr-epoptes-client() {
 	# wayvnc    -> observar/assistir em Hyprland/Sway/wlroots
 	# spectacle -> miniaturas em KDE Plasma Wayland
 	# xprop/xset/xwininfo -> sessoes X11
+	# xorg-server-xwayland -> o vncviewer (TigerVNC, X11) que recebe a
+	#                         transmissao do professor em sessoes Wayland
 	# GNOME com Wayland usa pacotes do proprio GNOME, que NAO entram aqui
 	# (sem eles o servidor avisa): gnome-remote-desktop, libsecret,
 	# xdg-desktop-portal-gnome. Void/xbps nao tem optdepends.
@@ -133,6 +135,7 @@ package_voidbr-epoptes-client() {
 		screen
 		spectacle
 		wayvnc
+		xorg-server-xwayland
 		xprop
 		xset
 		xwininfo
