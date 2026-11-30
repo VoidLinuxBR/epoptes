@@ -2337,7 +2337,7 @@ index 557829c..eeadacc 100755
  
  def main():
 diff --git a/usr/share/epoptes/LEIAME.md b/usr/share/epoptes/LEIAME.md
-index ba9679d..932d1cd 100644
+index ba9679d..0e65e26 100644
 --- a/usr/share/epoptes/LEIAME.md
 +++ b/usr/share/epoptes/LEIAME.md
 @@ -68,7 +68,7 @@ Depois, em cada cliente:
@@ -2490,7 +2490,7 @@ index ba9679d..932d1cd 100644
  - O visualizador do servidor só recebe a senha sozinho se for o TigerVNC; outros visualizadores pedem a senha.
  - O grdctl (a ferramenta do gnome-remote-desktop) cai com "falha de segmentação" no Void, que não tem systemd. O Epoptes não o usa: configura pelo gsettings e guarda a senha pelo secret-tool.
  
-@@ -271,10 +278,27 @@ O Observar/Assistir precisa do chaveiro do GNOME (gnome-keyring) rodando, porque
+@@ -271,10 +278,28 @@ O Observar/Assistir precisa do chaveiro do GNOME (gnome-keyring) rodando, porque
  | Função | Situação |
  |---|---|
  | Miniatura | funciona, pelo spectacle (testado) |
@@ -2518,10 +2518,11 @@ index ba9679d..932d1cd 100644
 +- Pacotes no cliente: krfb (do VoidBR), socat e python3.
 +- Numa VM, o Plasma com 8 GB de memória ficou lento enquanto a tela era capturada (o Plasma inteiro, não só a imagem remota); com 16 GB ficou normal. Não foi testado ainda numa máquina real.
 +- Na transmissão com o professor no Plasma, o krfb captura a tela dele e o x11vnc -reflect a repassa aos alunos, como no GNOME. Enquanto transmite, o Plasma mostra ao professor o ícone de tela compartilhada e o aviso de controle remoto; os alunos só veem (o x11vnc está em -viewonly).
++- O krfb abre no professor a janela "Compartilhamento do ambiente de trabalho" mesmo sem ser pedido. Enquanto transmite, um script do KWin (carregado pelo broadcast-wayland e descarregado ao parar) minimiza essa janela e a tira da barra de tarefas e do Alt+Tab; o ícone do krfb continua na bandeja. O aviso "Controle remoto" do Plasma continua aparecendo.
  
  - Para a miniatura, o cliente precisa do spectacle (dependência do pacote do cliente).
  - Se o portal não oferecer a captura de tela no Plasma, confira se não há um ~/.config/xdg-desktop-portal/portals.conf feito para outro ambiente (por exemplo, com default=gtk;wlr, para o Hyprland). Esse arquivo vale para todos os ambientes e passa por cima do kde-portals.conf do Plasma. Renomeie-o para o nome do ambiente a que se destina (hyprland-portals.conf, sway-portals.conf...) ou remova-o, e saia e entre de novo na sessão.
-@@ -301,7 +325,7 @@ Ele confere: arquivos do pacote, serviço habilitado e rodando (runit ou systemd
+@@ -301,7 +326,7 @@ Ele confere: arquivos do pacote, serviço habilitado e rodando (runit ou systemd
  
  **Miniatura falhou.** O motivo aparece na dica. Em Hyprland e Sway é o grim. No GNOME, veja "Miniatura: o portal de captura": falta o xdg-desktop-portal-gnome, a permissão foi negada ou um portals.conf manda o GNOME para outro backend.
  
@@ -2546,17 +2547,17 @@ index 22edcde..9c30a47 100644
      <property name="logo_icon_name">epoptes</property>
 diff --git a/usr/share/epoptes/broadcast-wayland b/usr/share/epoptes/broadcast-wayland
 new file mode 100755
-index 0000000..77f6e9b
+index 0000000..fb092d7
 --- /dev/null
 +++ b/usr/share/epoptes/broadcast-wayland
-@@ -0,0 +1,253 @@
+@@ -0,0 +1,300 @@
 +#!/bin/sh
 +# -*- coding: utf-8 -*-
 +#
 +#  broadcast-wayland — VoidBR: "Transmitir tela" com o servidor (professor)
 +#                      numa sessao Wayland
 +#  Created: sex 27 nov 2026 19:11:18 -04
-+#  Updated: sex 27 nov 2026 23:10:41 -04
++#  Updated: seg 30 nov 2026 00:02:02 -04
 +#
 +#  Copyright (c) 2026, Vilmar Catafesta <vcatafesta@gmail.com>
 +#  SPDX-License-Identifier: GPL-3.0-or-later
@@ -2578,7 +2579,7 @@ index 0000000..77f6e9b
 +# Uso: broadcast-wayland <porta> <arquivo de senha do x11vnc>
 +# Termina (e desfaz tudo) com SIGTERM, ou quando o x11vnc sair.
 +
-+_VERSION_="1.1.0-20261127"
++_VERSION_="1.2.0-20261130"
 +
 +porta=$1
 +senhas=$2
@@ -2633,6 +2634,47 @@ index 0000000..77f6e9b
 +        "org.freedesktop.impl.portal.PermissionStore.$metodo" "$@" 2>/dev/null
 +}
 +
++# Chama o Scripting do KWin ($1 = metodo, o resto vai como argumentos do
++# dbus-send).
++kwin_script() {
++    local metodo="$1"
++
++    shift
++    dbus-send --session --print-reply=literal --dest=org.kde.KWin \
++        /Scripting "org.kde.kwin.Scripting.$metodo" "$@" 2>/dev/null
++}
++
++# Esconde a janela "Compartilhamento do ambiente de trabalho" do krfb $1
++# (pid): o krfb abre essa janela no professor mesmo com --nodialog e o
++# startMinimized. Um script do KWin minimiza a janela desse pid e a tira da
++# barra de tarefas, do Alt+Tab e do pager, inclusive se ela abrir depois; o
++# limpa descarrega o script. O krfb continua com o icone na bandeja.
++esconde_krfb() {
++    local id
++
++    cat >"$dir/esconde-krfb.js" <<EOF
++function esconde(w) {
++    if (w && w.pid == $1) {
++        w.minimized = true;
++        w.skipTaskbar = true;
++        w.skipSwitcher = true;
++        w.skipPager = true;
++    }
++}
++workspace.windowList().forEach(esconde);
++workspace.windowAdded.connect(esconde);
++EOF
++    kwin_script unloadScript string:epoptes-krfb >/dev/null
++    id=$(kwin_script loadScript string:"$dir/esconde-krfb.js" \
++        string:epoptes-krfb | awk '{print $2}')
++    test -n "$id" || return 1
++    # KWin 6: /Scripting/ScriptN; KWin 5: /N
++    dbus-send --session --print-reply --dest=org.kde.KWin \
++        "/Scripting/Script$id" org.kde.kwin.Script.run >/dev/null 2>&1 ||
++        dbus-send --session --print-reply --dest=org.kde.KWin \
++            "/$id" org.kde.kwin.Script.run >/dev/null 2>&1
++}
++
 +grd_daemon() {
 +    local f
 +
@@ -2663,10 +2705,14 @@ index 0000000..77f6e9b
 +        fi
 +        timeout 30 secret-tool clear xdg:schema "$xdg" epoptes broadcast
 +    fi
-+    # KDE: tira a autorizacao do krfb no portal, se ela nao existia antes
-+    if [ "$fonte" = kde ] && [ -z "$autorizado" ]; then
-+        permission_store DeletePermission string:kde-authorized \
-+            string:remote-desktop string:org.kde.krfb >/dev/null
++    # KDE: tira a autorizacao do krfb no portal, se ela nao existia antes, e
++    # descarrega o script do KWin que esconde a janela do krfb
++    if [ "$fonte" = kde ]; then
++        if [ -z "$autorizado" ]; then
++            permission_store DeletePermission string:kde-authorized \
++                string:remote-desktop string:org.kde.krfb >/dev/null
++        fi
++        kwin_script unloadScript string:epoptes-krfb >/dev/null
 +    fi
 +    fonte=
 +    rm -rf "$dir"
@@ -2756,6 +2802,8 @@ index 0000000..77f6e9b
 +        string:remote-desktop string:org.kde.krfb array:string:yes >/dev/null
 +    XDG_CONFIG_HOME="$dir/krfb-config" krfb --nodialog >"$dir/krfb.log" 2>&1 &
 +    gpid=$!
++    esconde_krfb "$gpid" ||
++        echo "aviso: nao consegui esconder a janela do krfb (script do KWin)" >&2
 +    espera_porta "$lporta" "$gpid" ||
 +        erro "o krfb nao subiu: $(tail -n 5 "$dir/krfb.log" 2>/dev/null)"
 +    # A porta abre antes da captura: ate a primeira imagem a tela do krfb tem
