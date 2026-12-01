@@ -118,6 +118,11 @@ post_install() {
 post_upgrade() {
   IS_UPGRADE=true
   post_install
+  # Reinicia o servico so se ele ja estava rodando (try-restart), para
+  # os clientes receberem o client-functions novo.
+  if systemctl try-restart epoptes &>/dev/null && systemctl is-active -q epoptes; then
+    msg "Servico epoptes reiniciado: os clientes reconectam em alguns segundos."
+  fi
 }
 
 # Modelo Chili: o post_install copia /usr/share/${pkgname}/{usr,etc,opt} para /,

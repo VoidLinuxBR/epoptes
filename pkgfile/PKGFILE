@@ -206,6 +206,16 @@ post_install_voidbr-epoptes() {
 	log "passarem a receber as funções novas de suporte a Wayland."
 }
 
+# Upgrade: reinicia o servico, se ele ja estava rodando, para os clientes
+# reconectarem e receberem o client-functions novo (o epoptesd so le o
+# client-functions ao iniciar). Numa instalacao nova nao mexe em nada.
+post_upgrade_voidbr-epoptes() {
+	if sv status /var/service/epoptes 2>/dev/null | grep -q '^run:'; then
+		sv restart /var/service/epoptes >/dev/null 2>&1 &&
+			log "Serviço epoptes reiniciado: os clientes reconectam em alguns segundos."
+	fi
+}
+
 #################### hooks do cliente (depois do comum) ####################
 post_install_voidbr-epoptes-client() {
 	ln -sf /etc/sv/epoptes-client /var/service/ >/dev/null || true
@@ -220,4 +230,13 @@ post_install_voidbr-epoptes-client() {
 	log "Feito isso, o Epoptes deverá funcionar normalmente.${RESET}"
 	log "Se algo nao funcionar, rode ${YELLOW}epoptes-client --check${CYAN} como usuario,"
 	log "num terminal da sessao grafica, para ver o diagnostico.${RESET}"
+}
+
+# Upgrade: reinicia a conexao do root, se o servico ja estava rodando, para
+# ela voltar com o epoptes-client novo; o vigia sobe de novo a da sessao.
+post_upgrade_voidbr-epoptes-client() {
+	if sv status /var/service/epoptes-client 2>/dev/null | grep -q '^run:'; then
+		sv restart /var/service/epoptes-client >/dev/null 2>&1 &&
+			log "Serviço epoptes-client reiniciado: a conexão volta em alguns segundos."
+	fi
 }
