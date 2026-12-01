@@ -83,7 +83,7 @@ index a2287d8..8bdc3eb 100755
      path = os.path.expanduser('~/.config')
      if not os.path.isdir(path):
 diff --git a/usr/lib/python3.14/site-packages/epoptes/ui/gui.py b/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
-index a61d639..268dc9f 100644
+index a61d639..ff0144f 100644
 --- a/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
 +++ b/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
 @@ -4,9 +4,81 @@
@@ -156,10 +156,10 @@ index a61d639..268dc9f 100644
 +     xfce4-terminal, Ctrl + e Ctrl - mudam a fonte com ele aberto.
 + 15. Titulo da janela: "VoidBR Epoptes v<oficial> (<pacote>)", lido de
 +     /usr/share/epoptes/VERSION, que a receita do pacote grava.
-+ 16. Diagnosticar cliente: alem do --check, mostra as ultimas linhas dos
-+     registros do cliente (transmissao, Monitorar/Auxiliar usuario e
-+     miniatura), onde aparece o motivo de uma falha (item 15 do
-+     client-functions).
++ 16. Diagnosticar cliente: duas abas, "Diagnostico" (o --check) e
++     "Registros" (as ultimas linhas dos registros do cliente: transmissao,
++     Monitorar/Auxiliar usuario e miniatura, onde aparece o motivo de uma
++     falha; item 15 do client-functions). O Copiar leva as duas.
  """
  import os
 +import xml.etree.ElementTree as ET
@@ -750,7 +750,7 @@ index a61d639..268dc9f 100644
          else:
              # This is a user epoptes-client
              client.add_user(user, name, handle)
-@@ -984,7 +1401,762 @@ class EpoptesGui(object):
+@@ -984,7 +1401,789 @@ class EpoptesGui(object):
              user = row[C_INSTANCE].users[row[C_SESSION_HANDLE]][label]
          else:
              user = ''
@@ -1435,7 +1435,9 @@ index a61d639..268dc9f 100644
 +        btn_again = dlg.add_button('Rodar de novo', 1)
 +        dlg.add_button('Copiar', 2)
 +        dlg.add_button('Fechar', Gtk.ResponseType.CLOSE)
-+        buf = Gtk.TextBuffer()
++        # VoidBR patch: duas abas, o --check em "Diagnostico" e as ultimas
++        # linhas dos registros do cliente em "Registros"
++        tags = Gtk.TextTagTable()
 +        for tag, props in (
 +                ('ok', {'foreground': '#2b8a3e', 'weight': 700}),
 +                ('fail', {'foreground': '#c92a2a', 'weight': 700}),
@@ -1443,22 +1445,25 @@ index a61d639..268dc9f 100644
 +                ('hint', {'foreground': '#b35c00'}),
 +                ('bold', {'weight': 700}),
 +                ('dim', {'foreground': '#808080'})):
-+            buf.create_tag(tag, **props)
-+        view = Gtk.TextView(buffer=buf, editable=False, cursor_visible=False,
-+                            monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR,
-+                            left_margin=8, top_margin=8)
-+        scw = Gtk.ScrolledWindow()
-+        scw.add(view)
-+        dlg.get_content_area().pack_start(scw, True, True, 0)
++            tags.add(Gtk.TextTag(name=tag, **props))
++        abas = Gtk.Notebook()
++        dlg.get_content_area().pack_start(abas, True, True, 0)
++        bufs = []
++        for titulo in ('Diagn\u00f3stico', 'Registros'):
++            buf = Gtk.TextBuffer(tag_table=tags)
++            view = Gtk.TextView(buffer=buf, editable=False,
++                                cursor_visible=False, monospace=True,
++                                wrap_mode=Gtk.WrapMode.WORD_CHAR,
++                                left_margin=8, top_margin=8)
++            scw = Gtk.ScrolledWindow()
++            scw.add(view)
++            abas.append_page(scw, Gtk.Label(label=titulo))
++            bufs.append(buf)
 +        state = {'alive': True}
 +
-+        def fill(text):
-+            if not state['alive']:
-+                return
-+            btn_again.set_sensitive(True)
++        def escrever(buf, linhas):
 +            buf.set_text('')
-+            text = re.sub(r'\x1b\[[0-9;]*m', '', text).rstrip('\n')
-+            for i, line in enumerate(text.split('\n')):
++            for i, line in enumerate(linhas):
 +                end = buf.get_end_iter()
 +                if i:
 +                    buf.insert(end, '\n')
@@ -1484,12 +1489,32 @@ index a61d639..268dc9f 100644
 +                else:
 +                    buf.insert(end, line)
 +
++        def fill(text):
++            if not state['alive']:
++                return
++            btn_again.set_sensitive(True)
++            text = re.sub(r'\x1b\[[0-9;]*m', '', text).rstrip('\n')
++            linhas = text.split('\n')
++            # o diagnose do cliente manda os registros depois do --check,
++            # a partir da linha "N. Ultimos registros ..."
++            corte = next((i for i, x in enumerate(linhas)
++                          if re.match(r'^\d+\. Ultimos registros', x)),
++                         len(linhas))
++            escrever(bufs[0], linhas[:corte])
++            if corte < len(linhas):
++                escrever(bufs[1], linhas[corte:])
++            else:
++                escrever(bufs[1], ['  [INFO]  este cliente n\u00e3o mandou '
++                                   'registros (atualize o pacote do cliente '
++                                   'e o do servidor)'])
++
 +        def start():
 +            btn_again.set_sensitive(False)
-+            buf.set_text('')
-+            buf.insert_with_tags_by_name(
-+                buf.get_end_iter(),
-+                'Rodando epoptes-client --check em %s...' % name, 'dim')
++            for buf in bufs:
++                buf.set_text('')
++                buf.insert_with_tags_by_name(
++                    buf.get_end_iter(),
++                    'Rodando epoptes-client --check em %s...' % name, 'dim')
 +            dfr = self.daemon_command(handle, 'diagnose')
 +            dfr.addCallback(lambda r: fill(r.decode('utf-8', 'replace')))
 +            dfr.addErrback(lambda err: fill(
@@ -1500,9 +1525,11 @@ index a61d639..268dc9f 100644
 +            if response == 1:
 +                start()
 +            elif response == 2:
++                # Copiar leva as duas abas, para mandar tudo de uma vez
 +                Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(
-+                    buf.get_text(buf.get_start_iter(), buf.get_end_iter(),
-+                                 False), -1)
++                    '\n\n'.join(b.get_text(b.get_start_iter(),
++                                             b.get_end_iter(), False)
++                                  for b in bufs), -1)
 +            else:
 +                state['alive'] = False
 +                dlg.destroy()
@@ -1514,7 +1541,7 @@ index a61d639..268dc9f 100644
  
      def calculate_label(self, client, username=''):
          """Return the iconview label from a hostname/alias and a username,
-@@ -1035,6 +2207,21 @@ class EpoptesGui(object):
+@@ -1035,6 +2234,21 @@ class EpoptesGui(object):
              del self.current_thumbshots[handle]
          return False
  
@@ -1536,7 +1563,7 @@ index a61d639..268dc9f 100644
      def got_thumbshot(self, handle, reply):
          """Callback after running`thumbshot` on a client."""
          for i in self.cstore:
-@@ -1042,11 +2229,21 @@ class EpoptesGui(object):
+@@ -1042,11 +2256,21 @@ class EpoptesGui(object):
                  # Ask for a new thumbshot THUMBSHOT_MS msec after the last one.
                  # So if the client is too stressed and needs e.g. 7 secs to
                  # send a thumbshot, we'll ask for one every 12 secs.
@@ -2510,7 +2537,7 @@ index 557829c..eeadacc 100755
  
  def main():
 diff --git a/usr/share/epoptes/LEIAME.md b/usr/share/epoptes/LEIAME.md
-index ba9679d..45ec751 100644
+index ba9679d..de4f198 100644
 --- a/usr/share/epoptes/LEIAME.md
 +++ b/usr/share/epoptes/LEIAME.md
 @@ -4,6 +4,10 @@ O Epoptes é um programa para administrar e acompanhar um laboratório de inform
@@ -2543,7 +2570,7 @@ index ba9679d..45ec751 100644
  ### Menu Clientes
  
 -- **Diagnosticar cliente...** roda o epoptes-client --check na máquina selecionada e mostra o resultado colorido, com os botões Rodar de novo e Copiar. Precisa do cliente atualizado (com o --check).
-+- **Diagnosticar cliente...** roda o epoptes-client --check na máquina selecionada e mostra o resultado colorido, com os botões Rodar de novo e Copiar. Precisa do cliente atualizado (com o --check). No fim vêm as últimas linhas dos registros da máquina ("6. Últimos registros"): o que o vncviewer da transmissão, o Monitorar/Auxiliar usuário (x11vnc, wayvnc, socat, servidor VNC do GNOME, krfb) e a última miniatura que falhou disseram. É ali que aparece o motivo quando algo não abre no aluno, como "Authorization required" ou "Conexão recusada". Os registros ficam na pasta de estado de cada conexão no cliente ($XDG_RUNTIME_DIR/epoptes-client, ou /tmp/epoptes-client-<uid> para o root) e são refeitos a cada uso.
++- **Diagnosticar cliente...** roda o epoptes-client --check na máquina selecionada e mostra o resultado colorido, com os botões Rodar de novo e Copiar. Precisa do cliente atualizado (com o --check). A janela tem duas abas: "Diagnóstico", com o --check, e "Registros", com as últimas linhas dos registros da máquina: o que o vncviewer da transmissão, o Monitorar/Auxiliar usuário (x11vnc, wayvnc, socat, servidor VNC do GNOME, krfb) e a última miniatura que falhou disseram. É ali que aparece o motivo quando algo não abre no aluno, como "Authorization required" ou "Conexão recusada". Os registros ficam na pasta de estado de cada conexão no cliente ($XDG_RUNTIME_DIR/epoptes-client, ou /tmp/epoptes-client-<uid> para o root) e são refeitos a cada uso. O botão Copiar leva as duas abas juntas.
  - **Reconectar sessão** refaz a conexão da sessão da máquina selecionada: ela some da lista por alguns segundos e volta. Numa sessão duplicada, só encerra a conexão escolhida; a dica diz qual é a mais antiga (a que deve ficar).
  - **Informações** e **Desempenho da rede** são as do Epoptes original.
  
