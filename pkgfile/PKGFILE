@@ -8,6 +8,8 @@
 pkgname=(voidbr-epoptes voidbr-epoptes-client)
 pkgbase=voidbr-epoptes
 _reponame=epoptes
+# versao do Epoptes oficial em que a arvore se baseia (vai no titulo da janela)
+_upver=23.08
 pkgver=$(date +%Y%m%d)
 pkgrel=$(date +%H%M)
 pkgdesc='An opensource computer lab management and monitoring tool'
@@ -21,7 +23,7 @@ license=(GPL3)
 arch=(any)
 sha256sums=(
 	'SKIP'
-	'e17c6d00fbce963135295396842a1fb8e8064b4d575ed15249214fa96c78955b'
+	'2f28c92f11b31902e408f184133db502369c00f8126f340a804f07e569c074f3'
 )
 
 # o que os DOIS usam
@@ -101,6 +103,8 @@ package_voidbr-epoptes() {
 		rm -rf "${DESTDIR:?}/$p"
 	done
 	find "$DESTDIR" -depth -type d -empty -delete
+	# titulo da janela: "VoidBR Epoptes v<_upver> (<versao do pacote>)"
+	printf '%s %s.%s\n' "$_upver" "$pkgver" "$pkgrel" >"$DESTDIR/usr/share/epoptes/VERSION"
 
 	# arquivos Python versionados em usr/lib/python3.14; se o python3 de quem
 	# gera o pacote for outro (3.15...), move para o caminho certo.

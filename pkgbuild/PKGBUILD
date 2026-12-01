@@ -7,7 +7,9 @@
 pkgname=(chili-epoptes chili-epoptes-client)
 pkgbase=chili-epoptes
 _reponame=epoptes
-pkgver=20261130.2046
+# versao do Epoptes oficial em que a arvore se baseia (vai no titulo da janela)
+_upver=23.08
+pkgver=20261130.2049
 pkgrel=1
 pkgdesc='An opensource computer lab management and monitoring tool'
 arch=(any)
@@ -36,7 +38,7 @@ source=(
 )
 sha256sums=(
 	'SKIP'
-	'e17c6d00fbce963135295396842a1fb8e8064b4d575ed15249214fa96c78955b'
+	'2f28c92f11b31902e408f184133db502369c00f8126f340a804f07e569c074f3'
 )
 
 # arquivos que sao so do cliente (o resto da arvore e do servidor)
@@ -118,6 +120,8 @@ package_chili-epoptes() {
 		rm -rf "${stage:?}/$p"
 	done
 	install -Dm644 etc/default/epoptes "${pkgdir}/etc/default/epoptes"
+	# titulo da janela: "VoidBR Epoptes v<_upver> (<versao do pacote>)"
+	printf '%s %s\n' "$_upver" "$pkgver" >"${stage}/usr/share/epoptes/VERSION"
 	# Os arquivos Python estao versionados em usr/lib/python3.14. Se o python
 	# de quem gera o pacote for outro (3.15...), move para o caminho certo.
 	pyver=$(python -c 'import sys; print("python%d.%d" % sys.version_info[:2])')
