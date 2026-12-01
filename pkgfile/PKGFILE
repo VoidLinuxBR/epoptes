@@ -23,7 +23,7 @@ license=(GPL3)
 arch=(any)
 sha256sums=(
 	'SKIP'
-	'33afe74a1f70668058345a5a79fed3e273a028e291f7bacf8190160092977f26'
+	'10b4622ec5a9a72aedede57a39cf956a8d3b6708531e01d422eadda3ce3f3c85'
 )
 
 # o que os DOIS usam
@@ -56,6 +56,22 @@ _cliente=(
 	usr/share/licenses/epoptes-client
 	usr/share/man/man8/epoptes-client.8
 )
+
+# hash dos arquivos do cliente (os do source, com o patch), gravado no
+# VERSION dos dois pacotes: o servidor so mostra "Cliente desatualizado"
+# quando o do cliente e outro. A versao do pacote nao serve, muda a cada
+# geracao mesmo sem nada mudar no cliente. Sem licenca, manual e traducoes.
+_hash_cliente() {
+	(
+		cd "${srcdir}/${_reponame}" &&
+			find usr/sbin/epoptes-client usr/share/epoptes-client \
+				etc/sv/epoptes-client etc/default/epoptes-client \
+				etc/xdg/autostart/epoptes-client.desktop \
+				usr/lib/systemd/system/epoptes-client.service \
+				-type f ! -name VERSION ! -name '*.pyc' 2>/dev/null |
+			LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-12
+	)
+}
 
 prepare() {
 	cd "${srcdir}/${_reponame}"
@@ -107,7 +123,7 @@ package_voidbr-epoptes() {
 	done
 	find "$DESTDIR" -depth -type d -empty -delete
 	# titulo da janela: "VoidBR Epoptes v<_upver> (<versao do pacote>)"
-	printf '%s %s.%s\n' "$_upver" "$pkgver" "$pkgrel" >"$DESTDIR/usr/share/epoptes/VERSION"
+	printf '%s %s.%s %s\n' "$_upver" "$pkgver" "$pkgrel" "$(_hash_cliente)" >"$DESTDIR/usr/share/epoptes/VERSION"
 
 	# arquivos Python versionados em usr/lib/python3.14; se o python3 de quem
 	# gera o pacote for outro (3.15...), move para o caminho certo.
@@ -156,7 +172,7 @@ package_voidbr-epoptes-client() {
 		cp -a "$p" "$DESTDIR/$p"
 	done
 	# versao do pacote, para o servidor avisar quando o cliente esta atrasado
-	printf '%s %s.%s\n' "$_upver" "$pkgver" "$pkgrel" >"$DESTDIR/usr/share/epoptes-client/VERSION"
+	printf '%s %s.%s %s\n' "$_upver" "$pkgver" "$pkgrel" "$(_hash_cliente)" >"$DESTDIR/usr/share/epoptes-client/VERSION"
 }
 
 #################### hooks comuns (rodam nos dois) ####################
