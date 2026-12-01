@@ -83,10 +83,10 @@ index a2287d8..8bdc3eb 100755
      path = os.path.expanduser('~/.config')
      if not os.path.isdir(path):
 diff --git a/usr/lib/python3.14/site-packages/epoptes/ui/gui.py b/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
-index a61d639..29cbeac 100644
+index a61d639..97e8152 100644
 --- a/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
 +++ b/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
-@@ -4,8 +4,72 @@
+@@ -4,9 +4,77 @@
  # SPDX-License-Identifier: GPL-3.0-or-later
  """
  Epoptes GUI class.
@@ -149,17 +149,22 @@ index a61d639..29cbeac 100644
 +     aluno, e so para a do root quando nao ha ninguem logado (no original e
 +     o contrario). O root nao consegue abrir janela no Xwayland de varios
 +     compositores Wayland (Umbriel, por exemplo).
-+ 14. Abrir terminal: o xterm abre com fundo escuro e fonte de 14 pt vezes o
-+     zoom da interface (A-/A+), em vez do xterm branco e de letra pequena.
++ 14. Abrir terminal: o terminal e escolhido em Configuracoes > Aparencia
++     (padrao: xfce4-terminal, e o xterm na falta dele; tambem Konsole, GNOME
++     Terminal, kitty, Alacritty e foot), com fundo escuro e fonte de 14 pt
++     vezes o zoom da interface (A-/A+) onde o terminal aceita. No
++     xfce4-terminal, Ctrl + e Ctrl - mudam a fonte com ele aberto.
 + 15. Titulo da janela: "VoidBR Epoptes v<oficial> (<pacote>)", lido de
 +     /usr/share/epoptes/VERSION, que a receita do pacote grava.
  """
  import os
 +import xml.etree.ElementTree as ET
  import shlex
++import shutil
  import random
  import re
-@@ -21,13 +85,38 @@ from epoptes.ui.about import About
+ import socket
+@@ -21,13 +89,78 @@ from epoptes.ui.about import About
  from epoptes.ui.benchmark import Benchmark
  from epoptes.ui.client_information import ClientInformation
  from epoptes.ui.common import gettext as _
@@ -191,15 +196,55 @@ index a61d639..29cbeac 100644
 +    return 'VoidBR Epoptes'
 +
 +
-+def xterm_escuro(escala=1.0):
-+    """VoidBR patch: parametros do xterm com fundo escuro e fonte maior
-+    (14 pt vezes o zoom da interface), para quem enxerga pouco."""
-+    return ['-bg', '#1e1e2e', '-fg', '#e6e6e6', '-cr', '#f5c542',
-+            '-fa', 'Monospace', '-fs', str(max(8, round(14 * escala)))]
++# VoidBR patch: terminais que o "Abrir terminal" sabe abrir. Cada um recebe
++# o titulo, o tamanho da fonte e o comando, e devolve a linha de comando.
++# Fundo escuro e fonte de 14 pt vezes o zoom onde o terminal aceita isso pela
++# linha de comando; nos outros vale a configuracao do proprio terminal.
++TERM_FUNDO = '#1e1e2e'
++TERM_TEXTO = '#e6e6e6'
++TERMINAIS = [
++    ('xfce4-terminal', 'xfce4-terminal', lambda t, fs, cmd: [
++        'xfce4-terminal', '--disable-server', '-T', t,
++        '--color-bg', TERM_FUNDO, '--color-text', TERM_TEXTO,
++        '--font', 'Monospace %d' % fs, '-x'] + cmd),
++    ('xterm', 'xterm', lambda t, fs, cmd: [
++        'xterm', '-bg', TERM_FUNDO, '-fg', TERM_TEXTO, '-cr', '#f5c542',
++        '-fa', 'Monospace', '-fs', str(fs), '-T', t, '-e'] + cmd),
++    ('konsole', 'Konsole', lambda t, fs, cmd: [
++        'konsole', '--separate', '-p', 'tabtitle=' + t, '-e'] + cmd),
++    ('gnome-terminal', 'GNOME Terminal', lambda t, fs, cmd: [
++        'gnome-terminal', '--'] + cmd),
++    ('kitty', 'kitty', lambda t, fs, cmd: [
++        'kitty', '-T', t, '-o', 'font_size=%d' % fs,
++        '-o', 'background=' + TERM_FUNDO,
++        '-o', 'foreground=' + TERM_TEXTO] + cmd),
++    ('alacritty', 'Alacritty', lambda t, fs, cmd: [
++        'alacritty', '-T', t, '-o', 'font.size=%d' % fs, '-e'] + cmd),
++    ('foot', 'foot', lambda t, fs, cmd: [
++        'foot', '-T', t, '-o', 'font=monospace:size=%d' % fs] + cmd),
++]
++
++
++def terminais_instalados():
++    """VoidBR patch: os terminais da lista TERMINAIS que estao instalados."""
++    return [x for x in TERMINAIS if shutil.which(x[0])]
++
++
++def linha_terminal(escolha, titulo, escala, cmd):
++    """VoidBR patch: linha de comando para abrir cmd num terminal. escolha e
++    o nome do terminal ou 'auto' (xfce4-terminal; sem ele, o xterm). Se o
++    escolhido nao estiver instalado, tambem cai no automatico."""
++    fonte = max(8, round(14 * escala))
++    instalados = dict((x[0], x[2]) for x in terminais_instalados())
++    if escolha not in instalados:
++        escolha = next((n for n in ('xfce4-terminal', 'xterm')
++                        if n in instalados), 'xterm')
++    montar = instalados.get(escolha) or TERMINAIS[1][2]
++    return montar(titulo, fonte, cmd)
  
  
  class EpoptesGui(object):
-@@ -77,8 +166,17 @@ class EpoptesGui(object):
+@@ -77,8 +210,17 @@ class EpoptesGui(object):
          self.vncserver = None
          self.vncserver_port = None
          self.vncserver_pwd = None
@@ -217,7 +262,7 @@ index a61d639..29cbeac 100644
  
          self.builder = Gtk.Builder()
          self.builder.add_from_file('epoptes.ui')
-@@ -93,12 +191,18 @@ class EpoptesGui(object):
+@@ -93,12 +235,18 @@ class EpoptesGui(object):
          self.trv_groups = self.get('trv_groups')
          self.trv_groups.set_model(self.gstore)
          self.mainwin = self.get('wnd_main')
@@ -237,7 +282,7 @@ index a61d639..29cbeac 100644
          self.cstore.set_sort_column_id(C_LABEL, Gtk.SortType.ASCENDING)
          self.on_icv_clients_selection_changed(None)
          self.icv_clients.enable_model_drag_source(
-@@ -175,6 +279,14 @@ class EpoptesGui(object):
+@@ -175,6 +323,14 @@ class EpoptesGui(object):
          self.mainwin.set_sensitive(False)
          # Also called on SIGTERM, e.g. on user logout
          reactor.on_stop = self.save_settings
@@ -252,7 +297,7 @@ index a61d639..29cbeac 100644
  
      def save_settings(self):
          """Helper function for on_imi_file_quit_activate."""
-@@ -194,8 +306,8 @@ class EpoptesGui(object):
+@@ -194,8 +350,8 @@ class EpoptesGui(object):
  
      def on_imi_file_quit_activate(self, _widget):
          """Handle imi_file_quit.activate and wnd_main.destroy events."""
@@ -263,7 +308,7 @@ index a61d639..29cbeac 100644
          if self.vncviewer is not None:
              self.vncviewer.kill()
          # noinspection PyUnresolvedReferences
-@@ -287,38 +399,92 @@ class EpoptesGui(object):
+@@ -287,38 +443,92 @@ class EpoptesGui(object):
  
      def reverse_connection(self, cmd, *args):
          """Helper function for on_imi_broadcasts_*_activate."""
@@ -386,7 +431,7 @@ index a61d639..29cbeac 100644
  
      def on_imi_broadcasts_monitor_user_activate(self, _widget):
          """Handle imi_sbroadcasts_monitor_user.activate event."""
-@@ -334,11 +500,12 @@ class EpoptesGui(object):
+@@ -334,11 +544,12 @@ class EpoptesGui(object):
  
      def broadcast_screen(self, fullscreen=''):
          """Helper function for on_imi_broadcasts_broadcast_screen*_activate."""
@@ -403,7 +448,7 @@ index a61d639..29cbeac 100644
              # https://tigervnc.org/doc/vncpasswd.html
              # ...only the first eight characters are significant
              pwd = ''.join(random.sample(
-@@ -351,18 +518,92 @@ class EpoptesGui(object):
+@@ -351,18 +562,92 @@ class EpoptesGui(object):
              # Octal-escaped crypted password, needed by VNC clients
              self.vncserver_pwd = ''.join('\\%o' % c for c in pwdcrypted)
              self.vncserver_port = self.find_unused_port(5900)
@@ -502,7 +547,7 @@ index a61d639..29cbeac 100644
  
      def on_imi_broadcasts_broadcast_screen_fullscreen_activate(self, _widget):
          """Handle imi_broadcasts_broadcast_screen_fullscreen.activate event."""
-@@ -376,9 +617,27 @@ class EpoptesGui(object):
+@@ -376,9 +661,27 @@ class EpoptesGui(object):
          """Handle imi_broadcasts_stop_broadcasts.activate event."""
          self.exec_on_clients(['stop_receptions'], self.cstore,
                               mode=EM_SYSTEM_AND_SESSION)
@@ -533,19 +578,24 @@ index a61d639..29cbeac 100644
  
      # TODO: Should we allow for running arbitrary commands in clients?
      def on_imi_execute_execute_command_activate(self, _widget):
-@@ -423,7 +682,10 @@ class EpoptesGui(object):
+@@ -423,9 +726,14 @@ class EpoptesGui(object):
              elif e_m == EM_SYSTEM:
                  user = 'root'
              title = '%s@%s' % (user, inst.get_name())
 -            subprocess.Popen(['xterm', '-T', title, '-e', 'socat',
-+            # VoidBR patch: terminal escuro e com a fonte da interface (o
-+            # zoom A-/A+ vale aqui tambem), em vez do xterm branco padrao
-+            subprocess.Popen(['xterm'] + xterm_escuro(self.escala_fonte) + [
-+                              '-T', title, '-e', 'socat',
++            # VoidBR patch: o terminal escolhido em Configuracoes (padrao:
++            # xfce4-terminal, e o xterm na falta dele), escuro e com a fonte
++            # da interface (o zoom A-/A+ vale tambem)
++            subprocess.Popen(linha_terminal(
++                config.settings.get('GUI', 'terminal', fallback='auto'),
++                title, self.escala_fonte, ['socat',
                                'tcp-listen:%d,keepalive=1' % port,
-                               'stdio,raw,echo=0'])
+-                              'stdio,raw,echo=0'])
++                              'stdio,raw,echo=0']))
              self.exec_on_clients('remote_term "${GUI_IP}:%d"' % port, [client], mode=e_m)
-@@ -525,6 +787,100 @@ class EpoptesGui(object):
+ 
+     def on_imi_open_terminal_user_locally_activate(self, _widget):
+@@ -525,6 +833,100 @@ class EpoptesGui(object):
          subprocess.Popen('./remote_assistance.py',
                           cwd='/usr/share/epoptes-client')
  
@@ -646,7 +696,7 @@ index a61d639..29cbeac 100644
      def on_imi_help_about_activate(self, _widget):
          """Handle imi_help_about_activate.activate event."""
          if not self.about:
-@@ -650,6 +1006,12 @@ class EpoptesGui(object):
+@@ -650,6 +1052,12 @@ class EpoptesGui(object):
              single_client = True
          self.get('imi_clients_information').set_sensitive(single_client)
          self.get('tlb_clients_information').set_sensitive(single_client)
@@ -659,7 +709,7 @@ index a61d639..29cbeac 100644
  
          if selected:
              self.get('mni_add_to_group').set_sensitive(True)
-@@ -784,6 +1146,9 @@ class EpoptesGui(object):
+@@ -784,6 +1192,9 @@ class EpoptesGui(object):
                  client_.set_offline()
  
          LOG.w("Disconnect from", handle)
@@ -669,7 +719,7 @@ index a61d639..29cbeac 100644
          client = None
          for client in structs.clients:
              if client.hsystem == handle:
-@@ -833,12 +1198,12 @@ class EpoptesGui(object):
+@@ -833,12 +1244,12 @@ class EpoptesGui(object):
          if client.users:
              for hsession, user in client.users.items():
                  self.cstore.append(
@@ -684,7 +734,7 @@ index a61d639..29cbeac 100644
                   self.imagetypes[client.type], client, ''])
  
      def fill_icon_view(self, group, keep_selection=False):
-@@ -958,9 +1323,11 @@ class EpoptesGui(object):
+@@ -958,9 +1369,11 @@ class EpoptesGui(object):
  
          # Update/fill the client information
          client.type, client.hostname = type_, host
@@ -696,7 +746,7 @@ index a61d639..29cbeac 100644
          else:
              # This is a user epoptes-client
              client.add_user(user, name, handle)
-@@ -984,7 +1351,743 @@ class EpoptesGui(object):
+@@ -984,7 +1397,760 @@ class EpoptesGui(object):
              user = row[C_INSTANCE].users[row[C_SESSION_HANDLE]][label]
          else:
              user = ''
@@ -1060,6 +1110,18 @@ index a61d639..29cbeac 100644
 +        opcao(grade, 1, 'Mostrar o nome real dos usu\u00e1rios nas etiquetas',
 +              'show_real_names', self.show_real_names,
 +              'O mesmo do menu Etiquetas.')
++        grade.attach(Gtk.Label(label='Terminal', xalign=0, tooltip_text=(
++            'Usado em Abrir terminal. O autom\u00e1tico usa o xfce4-terminal '
++            'e, sem ele, o xterm.')), 0, 2, 1, 1)
++        combo = Gtk.ComboBoxText(hexpand=True)
++        combo.append('auto', 'Autom\u00e1tico (xfce4-terminal ou xterm)')
++        for nome, rotulo, _montar in terminais_instalados():
++            combo.append(nome, rotulo)
++        if not combo.set_active_id(config.settings.get(
++                'GUI', 'terminal', fallback='auto')):
++            combo.set_active_id('auto')
++        grade.attach(combo, 1, 2, 2, 1)
++        widgets['terminal'] = combo
 +
 +        # Avancado
 +        grade = aba('Avan\u00e7ado')
@@ -1083,6 +1145,9 @@ index a61d639..29cbeac 100644
 +                        self.gusers_interval(), self.poll_graphical_users)
 +            elif isinstance(w, Gtk.CheckButton):
 +                self.salvar_config(chave, w.get_active())
++            elif isinstance(w, Gtk.ComboBoxText):
++                ident = w.get_active_id()
++                self.salvar_config(chave, None if ident == 'auto' else ident)
 +            else:
 +                self.salvar_config(chave, w.get_text())
 +
@@ -1104,13 +1169,15 @@ index a61d639..29cbeac 100644
 +                       'messages_default_title': config.settings.get(
 +                           'GUI', 'messages_default_title', fallback=''),
 +                       'font_scale': 100, 'show_real_names': False,
-+                       'graphical_users_seconds': 20}
++                       'graphical_users_seconds': 20, 'terminal': 'auto'}
 +            for chave, valor in padroes.items():
 +                w = widgets[chave]
 +                if isinstance(w, Gtk.SpinButton):
 +                    w.set_value(valor)
 +                elif isinstance(w, Gtk.CheckButton):
 +                    w.set_active(valor)
++                elif isinstance(w, Gtk.ComboBoxText):
++                    w.set_active_id(valor)
 +            # Quem segue o padrao do sistema nao fica gravado
 +            self.salvar_config('thumbshots_seconds', None)
 +
@@ -1441,7 +1508,7 @@ index a61d639..29cbeac 100644
  
      def calculate_label(self, client, username=''):
          """Return the iconview label from a hostname/alias and a username,
-@@ -1035,6 +2138,21 @@ class EpoptesGui(object):
+@@ -1035,6 +2201,21 @@ class EpoptesGui(object):
              del self.current_thumbshots[handle]
          return False
  
@@ -1463,7 +1530,7 @@ index a61d639..29cbeac 100644
      def got_thumbshot(self, handle, reply):
          """Callback after running`thumbshot` on a client."""
          for i in self.cstore:
-@@ -1042,11 +2160,21 @@ class EpoptesGui(object):
+@@ -1042,11 +2223,21 @@ class EpoptesGui(object):
                  # Ask for a new thumbshot THUMBSHOT_MS msec after the last one.
                  # So if the client is too stressed and needs e.g. 7 secs to
                  # send a thumbshot, we'll ask for one every 12 secs.
@@ -1900,18 +1967,32 @@ index 644641f..961a06a 100755
      die "$(usage)"
  fi
 diff --git a/usr/share/epoptes-client/remote_assistance.py b/usr/share/epoptes-client/remote_assistance.py
-index a714279..3f79b1d 100755
+index a714279..bff6041 100755
 --- a/usr/share/epoptes-client/remote_assistance.py
 +++ b/usr/share/epoptes-client/remote_assistance.py
-@@ -47,7 +47,10 @@ class RemoteAssistance:
+@@ -6,6 +6,7 @@
+ Reverse screen sharing using VNC or GNU screen and socat.
+ """
+ import os
++import shutil
+ import signal
+ import subprocess
+ 
+@@ -47,7 +48,16 @@ class RemoteAssistance:
  
          share_terminal = self.cmb_method.get_active() != 0
          if share_terminal:
 -            cmd = ['xterm', '-e', os.path.dirname(__file__) +
-+            # VoidBR patch: fundo escuro e fonte maior
-+            cmd = ['xterm', '-bg', '#1e1e2e', '-fg', '#e6e6e6', '-cr',
-+                   '#f5c542', '-fa', 'Monospace', '-fs', '14',
-+                   '-e', os.path.dirname(__file__) +
++            # VoidBR patch: xfce4-terminal e, sem ele, o xterm; os dois com
++            # fundo escuro e fonte maior
++            if shutil.which('xfce4-terminal'):
++                cmd = ['xfce4-terminal', '--disable-server', '--color-bg',
++                       '#1e1e2e', '--color-text', '#e6e6e6', '--font',
++                       'Monospace 14', '-x']
++            else:
++                cmd = ['xterm', '-bg', '#1e1e2e', '-fg', '#e6e6e6', '-cr',
++                       '#f5c542', '-fa', 'Monospace', '-fs', '14', '-e']
++            cmd += [os.path.dirname(__file__) +
                     '/share-terminal', self.host]
              subprocess.Popen(cmd)
              self.on_btn_close_clicked(None)
@@ -2408,14 +2489,14 @@ index 557829c..eeadacc 100755
  
  def main():
 diff --git a/usr/share/epoptes/LEIAME.md b/usr/share/epoptes/LEIAME.md
-index ba9679d..dfe0be1 100644
+index ba9679d..9330483 100644
 --- a/usr/share/epoptes/LEIAME.md
 +++ b/usr/share/epoptes/LEIAME.md
 @@ -4,6 +4,10 @@ O Epoptes é um programa para administrar e acompanhar um laboratório de inform
  
  Esta versão é a do Epoptes oficial (epoptes.org) com as mudanças do VoidBR: suporte a Wayland nos clientes, funcionamento com runit (Void) e systemd (Arch/Chili), diagnóstico, selos de estado e outras melhorias descritas abaixo.
  
-+Os terminais (Abrir terminal, terminal de root e terminal compartilhado) abrem com fundo escuro e fonte maior; no servidor, a fonte do terminal acompanha o zoom da interface (A−/A+).
++Os terminais abrem com fundo escuro e fonte maior. O Abrir terminal usa o terminal escolhido em Configurações > Aparência: o padrão é o xfce4-terminal e, sem ele, o xterm; também dá para escolher Konsole, GNOME Terminal, kitty, Alacritty ou foot, se estiverem instalados. A fonte acompanha o zoom da interface (A−/A+) na hora de abrir; no xfce4-terminal, Ctrl + e Ctrl − mudam a fonte com ele já aberto. Nos clientes, o terminal de root e o compartilhado usam o xfce4-terminal e, sem ele, o xterm.
 +
 +A base é o Epoptes oficial do ramo main (23.08 com as correções de 2025: Python 3.13+, portas em sequência para facilitar o firewall, Wake-on-LAN em todas as placas de rede, detecção de CPU e vídeo no Raspberry Pi, entre outras).
 +
@@ -2934,10 +3015,10 @@ index 0000000..fb092d7
 +done
 +limpa
 diff --git a/usr/share/epoptes/client-functions b/usr/share/epoptes/client-functions
-index cf17ce8..f209e1d 100644
+index cf17ce8..eaaff76 100644
 --- a/usr/share/epoptes/client-functions
 +++ b/usr/share/epoptes/client-functions
-@@ -6,6 +6,151 @@
+@@ -6,6 +6,152 @@
  # Implements the client side of the epoptes communications protocol.
  # The daemon reads this file when it starts, and sends it to clients when they
  # connect. The clients actually source it and then wait for further commands.
@@ -3083,13 +3164,14 @@ index cf17ce8..f209e1d 100644
 +#     senha muda a cada Observar/Assistir. O Plasma mostra ao aluno o
 +#     indicador de tela compartilhada.
 +#
-+# 14. Terminal de root no cliente (root_term) com fundo escuro e fonte maior
-+#     (XTERM_ESCURO), em vez do xterm branco e de letra pequena.
++# 14. Terminal de root no cliente (root_term): xfce4-terminal e, sem ele, o
++#     xterm, os dois com fundo escuro e fonte maior (XTERM_ESCURO), em vez do
++#     xterm branco e de letra pequena.
 +# ============================================================================
  
  # Dash handles signals a bit differently from bash.
  # We need to trap both 0 and 15 otherwise the trap function isn't called at all.
-@@ -20,8 +165,13 @@ on_signal() {
+@@ -20,8 +166,13 @@ on_signal() {
  
      code="$?"
      trap - 0 15
@@ -3104,7 +3186,7 @@ index cf17ce8..f209e1d 100644
          systemctl list-jobs | grep -q 'shutdown.target[[:space:]]*start'; then
          echo "epoptes-client got signal: $1, but system is shutting down" >&5
      else
-@@ -60,16 +210,68 @@ ensure_display() {
+@@ -60,16 +211,68 @@ ensure_display() {
      fi
  }
  
@@ -3173,7 +3255,7 @@ index cf17ce8..f209e1d 100644
      xprop -root -remove "$1"
  }
  
-@@ -139,14 +341,32 @@ info() {
+@@ -139,14 +342,32 @@ info() {
          else
              server_ip=$(getent hosts "$SERVER" | awk '{ print $1; exit }')
              server_ip=${server_ip:-$SERVER}
@@ -3212,7 +3294,7 @@ index cf17ce8..f209e1d 100644
              MAC=$(main_mac)
              MAC=${MAC%% *}
              test -n "$MAC" || die "Empty MAC"
-@@ -184,9 +404,234 @@ cpu=$CPU
+@@ -184,9 +405,234 @@ cpu=$CPU
  ram=$RAM
  vga=$VGA
  os=$OS
@@ -3447,7 +3529,7 @@ index cf17ce8..f209e1d 100644
  # Execute a command in the background and optionally print its pid.
  # For internal use. Parameters:
  # [-p]   = print the pid.
-@@ -267,17 +712,27 @@ shutdown() {
+@@ -267,17 +713,27 @@ shutdown() {
  # $2 = thumbshot height.
  thumbshot() {
      # TODO: remove compatibility fallback after a few versions
@@ -3477,7 +3559,7 @@ index cf17ce8..f209e1d 100644
      fi
  }
  
-@@ -387,19 +842,405 @@ message() {
+@@ -387,19 +843,405 @@ message() {
      fi
  }
  
@@ -3885,7 +3967,7 @@ index cf17ce8..f209e1d 100644
  }
  
  # Deactivate the screensaver, in order for the users to watch a broadcast.
-@@ -477,7 +1318,7 @@ receive_broadcast() {
+@@ -477,7 +1319,7 @@ receive_broadcast() {
  # The vnc clients should automatically exit when the server is killed.
  # Unfortunately, that isn't always true, so try to kill them anyway.
  stop_receptions() {
@@ -3894,7 +3976,7 @@ index cf17ce8..f209e1d 100644
  
      unset receiving_broadcast
      ensure_display
-@@ -486,11 +1327,23 @@ stop_receptions() {
+@@ -486,11 +1328,29 @@ stop_receptions() {
          kill "$pid"
          xprop_unset EPOPTES_VNCVIEWER_PID
      fi
@@ -3914,12 +3996,18 @@ index cf17ce8..f209e1d 100644
  # Open a root terminal inside the X session.
  root_term() {
 -    background xterm -e bash -l
-+    # VoidBR patch: fundo escuro e fonte maior (ver XTERM_ESCURO)
-+    background xterm $XTERM_ESCURO -e bash -l
++    # VoidBR patch: xfce4-terminal e, sem ele, o xterm; os dois com fundo
++    # escuro e fonte maior (ver XTERM_ESCURO)
++    if command -v xfce4-terminal >/dev/null 2>&1; then
++        background xfce4-terminal --disable-server --color-bg '#1e1e2e' \
++            --color-text '#e6e6e6' --font 'Monospace 14' -x bash -l
++    else
++        background xterm $XTERM_ESCURO -e bash -l
++    fi
  }
  
  # Send a screen session to a host using socat.
-@@ -516,7 +1369,13 @@ TERM=xterm exec socat EXEC:'screen $screen_params',pty,stderr tcp:$1"
+@@ -516,7 +1376,13 @@ TERM=xterm exec socat EXEC:'screen $screen_params',pty,stderr tcp:$1"
  # exit automatically, so tell it to exit as soon as X is unavailable.
  ping() {
      if [ "$UID" -gt 0 ]; then
@@ -3934,7 +4022,7 @@ index cf17ce8..f209e1d 100644
      fi
      if [ "$receiving_broadcast" = true ]; then
          reset_screensaver
-@@ -542,6 +1401,29 @@ info
+@@ -542,6 +1408,29 @@ info
  # Prevent dbus from getting autolaunched (issue #66)
  export "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=/dev/null}"
  

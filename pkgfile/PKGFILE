@@ -23,7 +23,7 @@ license=(GPL3)
 arch=(any)
 sha256sums=(
 	'SKIP'
-	'2f28c92f11b31902e408f184133db502369c00f8126f340a804f07e569c074f3'
+	'c0c537b8489b185670cc450ddfa3f4316847e667c42f3939ff17a45ed1e29192'
 )
 
 # o que os DOIS usam
@@ -41,6 +41,9 @@ depends=(
 	x11vnc
 	xterm
 )
+# xfce4-terminal: terminal padrao do Abrir terminal (servidor) e do terminal de
+# root/compartilhado (cliente); sem ele vale o xterm. Fica fora do depends
+# (Void/xbps nao tem optdepends) para nao puxar o XFCE em quem nao usa.
 
 # arquivos que sao so do cliente (o resto da arvore e do servidor)
 _cliente=(

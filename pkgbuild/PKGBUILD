@@ -9,7 +9,7 @@ pkgbase=chili-epoptes
 _reponame=epoptes
 # versao do Epoptes oficial em que a arvore se baseia (vai no titulo da janela)
 _upver=23.08
-pkgver=20261130.2049
+pkgver=20261130.2102
 pkgrel=1
 pkgdesc='An opensource computer lab management and monitoring tool'
 arch=(any)
@@ -38,7 +38,7 @@ source=(
 )
 sha256sums=(
 	'SKIP'
-	'2f28c92f11b31902e408f184133db502369c00f8126f340a804f07e569c074f3'
+	'c0c537b8489b185670cc450ddfa3f4316847e667c42f3939ff17a45ed1e29192'
 )
 
 # arquivos que sao so do cliente (o resto da arvore e do servidor)
@@ -104,6 +104,7 @@ package_chili-epoptes() {
 		'gnome-remote-desktop: transmitir tela com o professor no GNOME com Wayland'
 		'libsecret: secret-tool, senha da transmissao no GNOME com Wayland'
 		'krfb: transmitir tela com o professor no KDE Plasma (o do VoidBR, com patch)'
+		'xfce4-terminal: terminal padrao do Abrir terminal (sem ele, o xterm)'
 	)
 	provides=(epoptes)
 	conflicts=(epoptes)
@@ -159,6 +160,7 @@ package_chili-epoptes-client() {
 		'libsecret: secret-tool, senha do observar/assistir em GNOME'
 		'xdg-desktop-portal-gnome: thumbshots em GNOME com Wayland'
 		'krfb: observar/assistir em KDE Plasma com Wayland (o do VoidBR, com patch)'
+		'xfce4-terminal: terminal de root e compartilhado (sem ele, o xterm)'
 	)
 	provides=(epoptes-client)
 	conflicts=(epoptes-client)
