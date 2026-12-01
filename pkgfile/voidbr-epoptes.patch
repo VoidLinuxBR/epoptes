@@ -83,10 +83,10 @@ index a2287d8..8bdc3eb 100755
      path = os.path.expanduser('~/.config')
      if not os.path.isdir(path):
 diff --git a/usr/lib/python3.14/site-packages/epoptes/ui/gui.py b/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
-index a61d639..ffc0540 100644
+index a61d639..03d6a32 100644
 --- a/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
 +++ b/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
-@@ -4,14 +4,106 @@
+@@ -4,14 +4,107 @@
  # SPDX-License-Identifier: GPL-3.0-or-later
  """
  Epoptes GUI class.
@@ -171,8 +171,9 @@ index a61d639..ffc0540 100644
 +     /usr/share/epoptes/server-check e mostra na mesma janela do
 +     Diagnosticar cliente (instalacao, servico, certificado, grupo, o que a
 +     transmissao precisa nesta sessao e firewall).
-+ 19. Tema (Configuracoes > Aparencia): o do sistema, escuro, ou escuro
-+     com alto contraste (fundo preto, texto branco, selecao amarela).
++ 19. Tema (Configuracoes > Aparencia): o do sistema, escuro, escuro
++     com alto contraste (fundo preto, texto branco, selecao amarela) ou
++     VoidBR (as cores dos voidbr-*-tweaks).
 + 20. Clientes > Atualizar informacoes (F5, tambem no botao direito):
 +     pergunta de novo versao, sessao e usuarios logados das maquinas
 +     selecionadas (ou de todas do grupo) e redesenha os selos.
@@ -193,7 +194,7 @@ index a61d639..ffc0540 100644
  
  from epoptes.ui.reactor import reactor
  from epoptes.common.constants import *
-@@ -21,13 +113,115 @@ from epoptes.ui.about import About
+@@ -21,13 +114,152 @@ from epoptes.ui.about import About
  from epoptes.ui.benchmark import Benchmark
  from epoptes.ui.client_information import ClientInformation
  from epoptes.ui.common import gettext as _
@@ -232,6 +233,43 @@ index a61d639..ffc0540 100644
 +    tooltip, tooltip * { background-color: #000000; color: #ffffff; }
 +    tooltip { border: 2px solid #ffd700; }
 +    separator { background-color: #ffffff; min-width: 2px; min-height: 2px; }
++'''
++
++# VoidBR patch: tema "VoidBR" (Configuracoes > Aparencia): as cores dos
++# voidbr-*-tweaks (voidbr-enlightenment-tweaks e outros), escuro azulado com
++# destaques em verde e azul.
++CSS_VOIDBR = b'''
++    window, dialog, .background, menu, menubar, popover, statusbar,
++    infobar, paned, frame, grid, box {
++        background-color: #1e1f29; color: #f1f1f1; }
++    toolbar, menubar { background-color: #1a1b26; }
++    notebook, notebook > header, notebook > stack, scrolledwindow, viewport,
++    iconview, treeview, textview, textview text, list, row {
++        background-color: #24283b; color: #f1f1f1; }
++    label, menuitem label, accelerator { color: #f1f1f1; }
++    label:disabled, button:disabled label { color: #6b7089; }
++    iconview:selected, treeview:selected, treeview.view:selected,
++    row:selected, textview text selection, *:selected,
++    *:selected:backdrop, treeview.view:selected:backdrop {
++        background-color: #7aa2f7; color: #1a1b26; }
++    treeview header button { background-color: #1a1b26; color: #9ece6a;
++        border: none; border-bottom: 1px solid #4b4e66; }
++    treeview header button label { color: #9ece6a; font-weight: bold; }
++    button box, button grid { background-color: transparent; }
++    menuitem:hover { background-color: #3b3d52; }
++    menuitem:hover label { color: #9ece6a; }
++    button, entry, spinbutton, combobox button {
++        background-image: none; background-color: #3b3d52; color: #f1f1f1;
++        border: 1px solid #4b4e66; box-shadow: none; text-shadow: none; }
++    button label, entry text { color: #f1f1f1; }
++    button:hover, button:checked { background-color: #4b4e66; }
++    button:disabled { background-color: #2a2b3a; }
++    notebook > header tab label { color: #a9b1d6; }
++    notebook > header tab:checked label { color: #ffffff; }
++    notebook > header tab:checked { box-shadow: inset 0 -3px #9ece6a; }
++    tooltip, tooltip * { background-color: #2a2b3a; color: #f1f1f1; }
++    tooltip { border: 1px solid #7aa2f7; }
++    separator { background-color: #4b4e66; }
 +'''
 +
 +
@@ -310,7 +348,7 @@ index a61d639..ffc0540 100644
  
  
  class EpoptesGui(object):
-@@ -77,8 +271,17 @@ class EpoptesGui(object):
+@@ -77,8 +309,17 @@ class EpoptesGui(object):
          self.vncserver = None
          self.vncserver_port = None
          self.vncserver_pwd = None
@@ -328,7 +366,7 @@ index a61d639..ffc0540 100644
  
          self.builder = Gtk.Builder()
          self.builder.add_from_file('epoptes.ui')
-@@ -93,12 +296,18 @@ class EpoptesGui(object):
+@@ -93,12 +334,18 @@ class EpoptesGui(object):
          self.trv_groups = self.get('trv_groups')
          self.trv_groups.set_model(self.gstore)
          self.mainwin = self.get('wnd_main')
@@ -348,7 +386,7 @@ index a61d639..ffc0540 100644
          self.cstore.set_sort_column_id(C_LABEL, Gtk.SortType.ASCENDING)
          self.on_icv_clients_selection_changed(None)
          self.icv_clients.enable_model_drag_source(
-@@ -175,6 +384,31 @@ class EpoptesGui(object):
+@@ -175,6 +422,31 @@ class EpoptesGui(object):
          self.mainwin.set_sensitive(False)
          # Also called on SIGTERM, e.g. on user logout
          reactor.on_stop = self.save_settings
@@ -380,7 +418,7 @@ index a61d639..ffc0540 100644
  
      def save_settings(self):
          """Helper function for on_imi_file_quit_activate."""
-@@ -194,8 +428,8 @@ class EpoptesGui(object):
+@@ -194,8 +466,8 @@ class EpoptesGui(object):
  
      def on_imi_file_quit_activate(self, _widget):
          """Handle imi_file_quit.activate and wnd_main.destroy events."""
@@ -391,7 +429,7 @@ index a61d639..ffc0540 100644
          if self.vncviewer is not None:
              self.vncviewer.kill()
          # noinspection PyUnresolvedReferences
-@@ -287,38 +521,92 @@ class EpoptesGui(object):
+@@ -287,38 +559,92 @@ class EpoptesGui(object):
  
      def reverse_connection(self, cmd, *args):
          """Helper function for on_imi_broadcasts_*_activate."""
@@ -514,7 +552,7 @@ index a61d639..ffc0540 100644
  
      def on_imi_broadcasts_monitor_user_activate(self, _widget):
          """Handle imi_sbroadcasts_monitor_user.activate event."""
-@@ -334,11 +622,14 @@ class EpoptesGui(object):
+@@ -334,11 +660,14 @@ class EpoptesGui(object):
  
      def broadcast_screen(self, fullscreen=''):
          """Helper function for on_imi_broadcasts_broadcast_screen*_activate."""
@@ -533,7 +571,7 @@ index a61d639..ffc0540 100644
              # https://tigervnc.org/doc/vncpasswd.html
              # ...only the first eight characters are significant
              pwd = ''.join(random.sample(
-@@ -351,18 +642,94 @@ class EpoptesGui(object):
+@@ -351,18 +680,94 @@ class EpoptesGui(object):
              # Octal-escaped crypted password, needed by VNC clients
              self.vncserver_pwd = ''.join('\\%o' % c for c in pwdcrypted)
              self.vncserver_port = self.find_unused_port(5900)
@@ -634,7 +672,7 @@ index a61d639..ffc0540 100644
  
      def on_imi_broadcasts_broadcast_screen_fullscreen_activate(self, _widget):
          """Handle imi_broadcasts_broadcast_screen_fullscreen.activate event."""
-@@ -376,9 +743,27 @@ class EpoptesGui(object):
+@@ -376,9 +781,27 @@ class EpoptesGui(object):
          """Handle imi_broadcasts_stop_broadcasts.activate event."""
          self.exec_on_clients(['stop_receptions'], self.cstore,
                               mode=EM_SYSTEM_AND_SESSION)
@@ -665,7 +703,7 @@ index a61d639..ffc0540 100644
  
      # TODO: Should we allow for running arbitrary commands in clients?
      def on_imi_execute_execute_command_activate(self, _widget):
-@@ -423,9 +808,14 @@ class EpoptesGui(object):
+@@ -423,9 +846,14 @@ class EpoptesGui(object):
              elif e_m == EM_SYSTEM:
                  user = 'root'
              title = '%s@%s' % (user, inst.get_name())
@@ -682,7 +720,7 @@ index a61d639..ffc0540 100644
              self.exec_on_clients('remote_term "${GUI_IP}:%d"' % port, [client], mode=e_m)
  
      def on_imi_open_terminal_user_locally_activate(self, _widget):
-@@ -525,6 +915,100 @@ class EpoptesGui(object):
+@@ -525,6 +953,100 @@ class EpoptesGui(object):
          subprocess.Popen('./remote_assistance.py',
                           cwd='/usr/share/epoptes-client')
  
@@ -783,7 +821,7 @@ index a61d639..ffc0540 100644
      def on_imi_help_about_activate(self, _widget):
          """Handle imi_help_about_activate.activate event."""
          if not self.about:
-@@ -650,6 +1134,12 @@ class EpoptesGui(object):
+@@ -650,6 +1172,12 @@ class EpoptesGui(object):
              single_client = True
          self.get('imi_clients_information').set_sensitive(single_client)
          self.get('tlb_clients_information').set_sensitive(single_client)
@@ -796,7 +834,7 @@ index a61d639..ffc0540 100644
  
          if selected:
              self.get('mni_add_to_group').set_sensitive(True)
-@@ -784,6 +1274,9 @@ class EpoptesGui(object):
+@@ -784,6 +1312,9 @@ class EpoptesGui(object):
                  client_.set_offline()
  
          LOG.w("Disconnect from", handle)
@@ -806,7 +844,7 @@ index a61d639..ffc0540 100644
          client = None
          for client in structs.clients:
              if client.hsystem == handle:
-@@ -833,12 +1326,12 @@ class EpoptesGui(object):
+@@ -833,12 +1364,12 @@ class EpoptesGui(object):
          if client.users:
              for hsession, user in client.users.items():
                  self.cstore.append(
@@ -821,7 +859,7 @@ index a61d639..ffc0540 100644
                   self.imagetypes[client.type], client, ''])
  
      def fill_icon_view(self, group, keep_selection=False):
-@@ -958,9 +1451,21 @@ class EpoptesGui(object):
+@@ -958,9 +1489,21 @@ class EpoptesGui(object):
  
          # Update/fill the client information
          client.type, client.hostname = type_, host
@@ -843,7 +881,7 @@ index a61d639..ffc0540 100644
          else:
              # This is a user epoptes-client
              client.add_user(user, name, handle)
-@@ -974,6 +1479,42 @@ class EpoptesGui(object):
+@@ -974,6 +1517,42 @@ class EpoptesGui(object):
  
          return True
  
@@ -886,7 +924,7 @@ index a61d639..ffc0540 100644
      def set_label(self, row):
          """Set the appropriate label for a client icon."""
          inst = row[C_INSTANCE]
-@@ -984,7 +1525,874 @@ class EpoptesGui(object):
+@@ -984,7 +1563,877 @@ class EpoptesGui(object):
              user = row[C_INSTANCE].users[row[C_SESSION_HANDLE]][label]
          else:
              user = ''
@@ -1152,13 +1190,14 @@ index a61d639..ffc0540 100644
 +    def aplicar_tema(self, tema):
 +        """VoidBR patch: tema da interface. 'sistema' segue o do sistema;
 +        'escuro' pede a variante escura do tema GTK; 'contraste' e escuro
-+        com fundo preto, texto branco e selecao amarela (CSS_CONTRASTE)."""
++        com fundo preto, texto branco e selecao amarela (CSS_CONTRASTE);
++        'voidbr' usa as cores dos voidbr-*-tweaks (CSS_VOIDBR)."""
 +        Gtk.Settings.get_default().set_property(
 +            'gtk-application-prefer-dark-theme',
-+            self.escuro_sistema if tema not in ('escuro', 'contraste')
-+            else True)
-+        self.css_tema.load_from_data(CSS_CONTRASTE if tema == 'contraste'
-+                                     else b'')
++            self.escuro_sistema
++            if tema not in ('escuro', 'contraste', 'voidbr') else True)
++        self.css_tema.load_from_data({'contraste': CSS_CONTRASTE,
++                                      'voidbr': CSS_VOIDBR}.get(tema, b''))
 +
 +    def mostrar_escala(self):
 +        """Show the current font scale on the toolbar buttons and disable
@@ -1289,12 +1328,14 @@ index a61d639..ffc0540 100644
 +        grade.attach(combo, 1, 2, 2, 1)
 +        widgets['terminal'] = combo
 +        grade.attach(Gtk.Label(label='Tema', xalign=0, tooltip_text=(
-+            'Cores da janela do Epoptes. O alto contraste usa fundo preto, '
++            'Cores da janela do Epoptes. O VoidBR usa as cores dos '
++            'voidbr-*-tweaks; o alto contraste usa fundo preto, '
 +            'texto branco e sele\u00e7\u00e3o amarela.')), 0, 3, 1, 1)
 +        tema = Gtk.ComboBoxText(hexpand=True)
 +        tema.append('sistema', 'O do sistema')
 +        tema.append('escuro', 'Escuro')
 +        tema.append('contraste', 'Escuro, alto contraste')
++        tema.append('voidbr', 'VoidBR')
 +        if not tema.set_active_id(config.settings.get(
 +                'GUI', 'theme', fallback='sistema')):
 +            tema.set_active_id('sistema')
@@ -1762,7 +1803,7 @@ index a61d639..ffc0540 100644
  
      def calculate_label(self, client, username=''):
          """Return the iconview label from a hostname/alias and a username,
-@@ -1035,6 +2443,21 @@ class EpoptesGui(object):
+@@ -1035,6 +2484,21 @@ class EpoptesGui(object):
              del self.current_thumbshots[handle]
          return False
  
@@ -1784,7 +1825,7 @@ index a61d639..ffc0540 100644
      def got_thumbshot(self, handle, reply):
          """Callback after running`thumbshot` on a client."""
          for i in self.cstore:
-@@ -1042,11 +2465,21 @@ class EpoptesGui(object):
+@@ -1042,11 +2506,21 @@ class EpoptesGui(object):
                  # Ask for a new thumbshot THUMBSHOT_MS msec after the last one.
                  # So if the client is too stressed and needs e.g. 7 secs to
                  # send a thumbshot, we'll ask for one every 12 secs.
@@ -2758,7 +2799,7 @@ index 557829c..eeadacc 100755
  
  def main():
 diff --git a/usr/share/epoptes/LEIAME.md b/usr/share/epoptes/LEIAME.md
-index ba9679d..7e22bb2 100644
+index ba9679d..f447d71 100644
 --- a/usr/share/epoptes/LEIAME.md
 +++ b/usr/share/epoptes/LEIAME.md
 @@ -4,6 +4,12 @@ O Epoptes é um programa para administrar e acompanhar um laboratório de inform
@@ -2829,7 +2870,7 @@ index ba9679d..7e22bb2 100644
  | Aparência | tamanho da fonte e dos ícones | 100% |
  | Aparência | nome real dos usuários nas etiquetas | desligado |
 +| Aparência | terminal do Abrir terminal | automático (xfce4-terminal; sem ele, xterm) |
-+| Aparência | tema: o do sistema, escuro, ou escuro com alto contraste (fundo preto, texto branco, seleção amarela) | o do sistema |
++| Aparência | tema: o do sistema, escuro, escuro com alto contraste (fundo preto, texto branco, seleção amarela) ou VoidBR (as cores dos voidbr-*-tweaks) | o do sistema |
  | Avançado | conferir os usuários logados a cada | 20 s |
  
  No GNOME, cada miniatura pisca a tela e toca o som de câmera no aluno; por isso lá o intervalo é maior. O intervalo dos demais clientes que vale para todos os professores fica em /etc/default/epoptes (THUMBSHOT_MS, em milissegundos); o da janela vale só para o professor que o ajustou.

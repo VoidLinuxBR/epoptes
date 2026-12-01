@@ -39,7 +39,7 @@ source=(
 )
 sha256sums=(
 	'SKIP'
-	'10b4622ec5a9a72aedede57a39cf956a8d3b6708531e01d422eadda3ce3f3c85'
+	'a709a89472bab7669255684b3d7305f147b18138398b21a5e89b7a31b0f177d1'
 )
 
 # arquivos que sao so do cliente (o resto da arvore e do servidor)
