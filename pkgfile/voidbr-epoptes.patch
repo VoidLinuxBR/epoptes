@@ -2746,7 +2746,7 @@ index 557829c..eeadacc 100755
  
  def main():
 diff --git a/usr/share/epoptes/LEIAME.md b/usr/share/epoptes/LEIAME.md
-index ba9679d..2eaa0ea 100644
+index ba9679d..144db47 100644
 --- a/usr/share/epoptes/LEIAME.md
 +++ b/usr/share/epoptes/LEIAME.md
 @@ -4,6 +4,12 @@ O Epoptes é um programa para administrar e acompanhar um laboratório de inform
@@ -2824,7 +2824,7 @@ index ba9679d..2eaa0ea 100644
  
 +### Diagnosticar servidor
 +
-+O menu **Configurações > Diagnosticar servidor...** confere o lado do professor, na mesma janela do Diagnosticar cliente: 1. instalação (twistd, socat, x11vnc, vncviewer, openssl), 2. serviço epoptes (habilitado no boot, rodando, escutando na 789 e o socket da interface), 3. certificado (existe e não venceu), 4. o professor no grupo epoptes, 5. o que a transmissão de tela precisa nesta sessão (x11vnc no X11; no Wayland, o servidor VNC do GNOME, o krfb com o patch do VoidBR no Plasma ou o wayvnc nos wlroots) 6. firewall (se há algum ativo e que portas liberar: 789, 5500–5599 e 5900–5999) e 7. a última transmissão no Wayland, com a hora de cada etapa (início, captura pronta, transmitindo), para ver onde está a demora. No aluno, a aba Registros do Diagnosticar cliente mostra a hora em que o visualizador abriu. As regras do firewall só são conferidas rodando com sudo: `sudo sh /usr/share/epoptes/server-check`.
++O menu **Configurações > Diagnosticar servidor...** confere o lado do professor, na mesma janela do Diagnosticar cliente: 1. instalação (twistd, socat, x11vnc, vncviewer, openssl), 2. serviço epoptes (habilitado no boot, rodando, escutando na 789 e o socket da interface), 3. certificado (existe e não venceu), 4. o professor no grupo epoptes, 5. o que a transmissão de tela precisa nesta sessão (x11vnc no X11; no Wayland, o servidor VNC do GNOME, o krfb com o patch do VoidBR no Plasma ou o wayvnc nos wlroots) 6. firewall (se há algum ativo e que portas liberar: 789, 5500–5599 e 5900–5999) e 7. a última transmissão no Wayland, com a hora de cada etapa (início, captura pronta, transmitindo), para ver onde está a demora. No aluno, a aba Registros do Diagnosticar cliente mostra a hora em que o visualizador abriu. As regras do firewall só são conferidas rodando com sudo: `sudo sh /usr/share/epoptes/server-check` (com sudo, o grupo e o registro conferidos são os de quem chamou o sudo; a parte da sessão só aparece sem sudo). Firewall ativo que não bloqueia nada na entrada (política ACCEPT, sem regras DROP/REJECT) conta como OK.
 +
  ### Ajuda
  
@@ -5506,15 +5506,15 @@ index 0000000..79739bd
 +</svg>
 diff --git a/usr/share/epoptes/server-check b/usr/share/epoptes/server-check
 new file mode 100755
-index 0000000..ec5903b
+index 0000000..bd3fcd0
 --- /dev/null
 +++ b/usr/share/epoptes/server-check
-@@ -0,0 +1,238 @@
+@@ -0,0 +1,262 @@
 +#!/bin/sh
 +#  server-check - diagnostico do servidor do Epoptes (VoidBR patch)
 +#
 +#  Created: ter 01 dez 2026 06:50:00 -04
-+#  Updated: ter 01 dez 2026 07:24:35 -04
++#  Updated: ter 01 dez 2026 07:31:34 -04
 +#
 +#  Confere, na ordem da configuracao, o lado do professor: instalacao, o
 +#  servico epoptes (o daemon), o certificado, o grupo epoptes, o que a
@@ -5525,7 +5525,7 @@ index 0000000..ec5903b
 +#  Uso: server-check (como o professor, na sessao grafica; com sudo confere
 +#  tambem as regras do firewall).
 +
-+_VERSION_="1.1.0-20261201"
++_VERSION_="1.2.0-20261201"
 +
 +falhas=0
 +
@@ -5586,7 +5586,14 @@ index 0000000..ec5903b
 +    fi
 +}
 +
-+echo "${bold}Diagnostico do servidor do Epoptes ($(hostname), $(id -un))${reset}"
++# Com sudo, o professor e quem chamou o sudo (grupo, sessao e registro sao
++# dele); o root so serve para ler as regras do firewall.
++prof=${SUDO_USER:-$(id -un)}
++prof_home=$(getent passwd "$prof" | cut -d: -f6)
++com_sudo=
++test "$(id -u)" -eq 0 && test -n "$SUDO_USER" && com_sudo=1
++
++echo "${bold}Diagnostico do servidor do Epoptes ($(hostname), $prof${com_sudo:+ via sudo})${reset}"
 +
 +secao "1. Instalacao"
 +faltam=
@@ -5644,58 +5651,63 @@ index 0000000..ec5903b
 +fi
 +
 +secao "4. Usuario"
-+if id -nG | tr ' ' '\n' | grep -qx epoptes; then
-+    ok "$(id -un) esta no grupo epoptes"
++if id -nG "$prof" | tr ' ' '\n' | grep -qx epoptes; then
++    ok "$prof esta no grupo epoptes"
 +else
-+    falha "$(id -un) nao esta no grupo epoptes" \
-+        "sudo usermod -aG epoptes $(id -un), e entre de novo na sessao"
++    falha "$prof nao esta no grupo epoptes" \
++        "sudo usermod -aG epoptes $prof, e entre de novo na sessao"
 +fi
 +
 +secao "5. Transmitir tela nesta sessao"
-+tipo=${XDG_SESSION_TYPE:-}
-+test -n "$tipo" || { test -n "$WAYLAND_DISPLAY" && tipo=wayland; }
-+test -n "$tipo" || { test -n "$DISPLAY" && tipo=x11; }
-+desktop=${XDG_CURRENT_DESKTOP:-${DESKTOP_SESSION:-?}}
-+info "sessao: ${tipo:-sem sessao grafica} ($desktop)"
-+if [ "$tipo" = wayland ]; then
-+    case ":$XDG_CURRENT_DESKTOP:" in
-+    *:GNOME:*)
-+        if tem grdctl && tem secret-tool; then
-+            ok "GNOME: servidor VNC do GNOME (grdctl) e secret-tool presentes"
-+        else
-+            falha "GNOME: falta gnome-remote-desktop ou secret-tool (libsecret)" \
-+                "instale gnome-remote-desktop e libsecret"
-+        fi
-+        ;;
-+    *:KDE:*)
-+        if ! tem krfb; then
-+            falha "KDE Plasma: falta o krfb" "instale o krfb do VoidBR (com o patch do portal)"
-+        elif krfb_com_patch; then
-+            ok "KDE Plasma: krfb com o patch do VoidBR"
-+        else
-+            falha "KDE Plasma: o krfb instalado nao tem o patch do VoidBR" \
-+                "instale o krfb do repositorio do VoidBR; o comum pede permissao toda vez"
-+        fi
-+        ;;
-+    *)
-+        if tem wayvnc; then
-+            ok "wlroots (Hyprland, Sway...): wayvnc presente"
-+        else
-+            falha "wlroots: falta o wayvnc" "instale o wayvnc"
-+        fi
-+        ;;
-+    esac
-+    if tem x11vnc; then
-+        ok "x11vnc presente (repassa a tela aos alunos com -reflect)"
-+    fi
-+elif [ "$tipo" = x11 ]; then
-+    if tem x11vnc; then
-+        ok "X11: x11vnc presente"
-+    else
-+        falha "X11: falta o x11vnc" "instale o x11vnc"
-+    fi
++if [ -n "$com_sudo" ]; then
++    info "com sudo a sessao do professor nao e visivel; rode sem sudo para conferir esta parte"
++    tipo=sudo
 +else
-+    info "rode na sessao grafica do professor para conferir a transmissao"
++    tipo=${XDG_SESSION_TYPE:-}
++    test -n "$tipo" || { test -n "$WAYLAND_DISPLAY" && tipo=wayland; }
++    test -n "$tipo" || { test -n "$DISPLAY" && tipo=x11; }
++    desktop=${XDG_CURRENT_DESKTOP:-${DESKTOP_SESSION:-?}}
++    info "sessao: ${tipo:-sem sessao grafica} ($desktop)"
++    if [ "$tipo" = wayland ]; then
++        case ":$XDG_CURRENT_DESKTOP:" in
++        *:GNOME:*)
++            if tem grdctl && tem secret-tool; then
++                ok "GNOME: servidor VNC do GNOME (grdctl) e secret-tool presentes"
++            else
++                falha "GNOME: falta gnome-remote-desktop ou secret-tool (libsecret)" \
++                    "instale gnome-remote-desktop e libsecret"
++            fi
++            ;;
++        *:KDE:*)
++            if ! tem krfb; then
++                falha "KDE Plasma: falta o krfb" "instale o krfb do VoidBR (com o patch do portal)"
++            elif krfb_com_patch; then
++                ok "KDE Plasma: krfb com o patch do VoidBR"
++            else
++                falha "KDE Plasma: o krfb instalado nao tem o patch do VoidBR" \
++                    "instale o krfb do repositorio do VoidBR; o comum pede permissao toda vez"
++            fi
++            ;;
++        *)
++            if tem wayvnc; then
++                ok "wlroots (Hyprland, Sway...): wayvnc presente"
++            else
++                falha "wlroots: falta o wayvnc" "instale o wayvnc"
++            fi
++            ;;
++        esac
++        if tem x11vnc; then
++            ok "x11vnc presente (repassa a tela aos alunos com -reflect)"
++        fi
++    elif [ "$tipo" = x11 ]; then
++        if tem x11vnc; then
++            ok "X11: x11vnc presente"
++        else
++            falha "X11: falta o x11vnc" "instale o x11vnc"
++        fi
++    else
++        info "rode na sessao grafica do professor para conferir a transmissao"
++    fi
 +fi
 +
 +secao "6. Firewall"
@@ -5721,21 +5733,33 @@ index 0000000..ec5903b
 +        info "firewall ativo:$ativo; libere $portas para a rede dos alunos"
 +        info "rode com sudo para conferir as regras"
 +    else
++        # Bloqueia algo? (politica DROP/REJECT, regras DROP/REJECT/DENY, ou
++        # firewalld, que recusa o que nao foi liberado na zona)
++        bloqueia=
++        echo "$regras" | grep -Eqi -- '-P INPUT (DROP|REJECT)|-j (DROP|REJECT)|policy drop|[[:space:]](drop|reject)([[:space:]]|$)|[[:space:]]DENY' &&
++            bloqueia=1
++        case "$ativo" in *firewalld*) bloqueia=1 ;; esac
 +        sem=
 +        for p in 789 5500 5900; do
 +            echo "$regras" | grep -Eq "(^|[^0-9])$p([^0-9]|$)" || sem="$sem $p"
 +        done
-+        if [ -z "$sem" ]; then
++        if [ -z "$bloqueia" ]; then
++            ok "firewall ativo:$ativo, mas as regras nao bloqueiam nada na entrada"
++        elif [ -z "$sem" ]; then
 +            ok "firewall ativo:$ativo; as regras citam 789, 5500 e 5900"
 +        else
-+            falha "firewall ativo:$ativo; as regras nao citam:$sem" \
++            falha "firewall ativo:$ativo, bloqueando; as regras nao citam:$sem" \
 +                "libere $portas para a rede dos alunos"
 +        fi
 +    fi
 +fi
 +
 +secao "7. Ultima transmissao no Wayland (tempo de cada etapa)"
-+reg=${XDG_CONFIG_HOME:-$HOME/.config}/epoptes/broadcast-wayland.log
++if [ -n "$com_sudo" ]; then
++    reg=$prof_home/.config/epoptes/broadcast-wayland.log
++else
++    reg=${XDG_CONFIG_HOME:-$HOME/.config}/epoptes/broadcast-wayland.log
++fi
 +if [ -s "$reg" ]; then
 +    sed 's/^/     /' "$reg" | tail -n 12
 +else
