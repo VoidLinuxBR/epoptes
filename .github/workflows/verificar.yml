@@ -1,0 +1,71 @@
+name: Verificar
+
+# Confere, a cada push, se o que foi para o repositorio esta inteiro: o patch
+# aplica e bate com o sha256 das receitas, os scripts de shell e as receitas
+# passam no teste de sintaxe, o Python compila e as interfaces GTK carregam.
+# Nao gera pacote nem publica nada.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar as ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq dash python3-gi gir1.2-gtk-3.0 xvfb >/dev/null
+
+      - name: Patch aplica e confere com as receitas
+        run: ./gera-patch.sh conferir
+
+      - name: Aplicar o patch na arvore
+        run: ./gera-patch.sh aplicar
+
+      - name: Sintaxe dos scripts de shell
+        run: |
+          erros=0
+          for f in $(grep -rlE '^#!.*/(ba|da)?sh' usr etc | sort); do
+            case "$(head -n 1 "$f")" in
+              *bash*) shell=bash ;;
+              *) shell=dash ;;
+            esac
+            if $shell -n "$f"; then
+              echo "ok   $shell -n $f"
+            else
+              echo "ERRO $shell -n $f"; erros=$((erros + 1))
+            fi
+          done
+          # client-functions nao tem shebang: o servidor manda e o cliente roda no sh
+          dash -n usr/share/epoptes/client-functions || erros=$((erros + 1))
+          test "$erros" -eq 0
+
+      - name: Sintaxe das receitas
+        run: |
+          bash -n pkgfile/PKGFILE
+          bash -n pkgbuild/PKGBUILD
+          for f in pkgbuild/*.install; do bash -n "$f"; done
+
+      - name: Python compila
+        run: |
+          find usr -name '*.py' -print0 | xargs -0 python3 -m py_compile
+          python3 -m py_compile usr/bin/epoptes
+
+      - name: Interfaces GTK carregam
+        run: |
+          xvfb-run -a python3 - <<'EOF'
+          import glob
+          import gi
+          gi.require_version('Gtk', '3.0')
+          from gi.repository import Gtk
+          for arquivo in sorted(glob.glob('usr/share/epoptes*/*.ui')):
+              Gtk.Builder().add_from_file(arquivo)
+              print('ok  ', arquivo)
+          EOF
