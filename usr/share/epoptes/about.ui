@@ -12,7 +12,8 @@
     <property name="website">https://epoptes.org</property>
     <property name="website_label">https://epoptes.org</property>
     <property name="authors">Alkis Georgopoulos &lt;alkisg@gmail.com&gt;
-Fotis Tsamis &lt;ftsamis@gmail.com&gt;</property>
+Fotis Tsamis &lt;ftsamis@gmail.com&gt;
+Vilmar Catafesta &lt;vcatafesta@gmail.com&gt; (VoidBR: suporte a Wayland e melhorias)</property>
     <property name="translator_credits" translatable="yes">translator-credits</property>
     <property name="artists">Andrew Wedderburn (application icon)</property>
     <property name="logo_icon_name">epoptes</property>

@@ -169,6 +169,31 @@
     <property name="can_focus">False</property>
     <property name="pixbuf">images/broadcast-stop.svg</property>
   </object>
+  <object class="GtkImage" id="img_tlb_broadcasts_monitor_user">
+    <property name="visible">True</property>
+    <property name="can_focus">False</property>
+    <property name="pixbuf">images/observe.svg</property>
+  </object>
+  <object class="GtkImage" id="img_tlb_open_terminal_root_remotely">
+    <property name="visible">True</property>
+    <property name="can_focus">False</property>
+    <property name="pixbuf">images/root-terminal.svg</property>
+  </object>
+  <object class="GtkImage" id="img_tlb_clients_diagnose">
+    <property name="visible">True</property>
+    <property name="can_focus">False</property>
+    <property name="pixbuf">images/diagnose.svg</property>
+  </object>
+  <object class="GtkImage" id="img_tlb_clients_reconnect">
+    <property name="visible">True</property>
+    <property name="can_focus">False</property>
+    <property name="pixbuf">images/reconnect.svg</property>
+  </object>
+  <object class="GtkImage" id="img_tlb_settings">
+    <property name="visible">True</property>
+    <property name="can_focus">False</property>
+    <property name="pixbuf">images/settings.svg</property>
+  </object>
   <object class="GtkImage" id="img_tlb_clients_information">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
@@ -486,6 +511,16 @@
                               </object>
                             </child>
                             <child>
+                              <object class="GtkMenuItem" id="imi_broadcasts_stop_selected">
+                                <property name="visible">True</property>
+                                <property name="can_focus">False</property>
+                                <property name="tooltip_text">Parar as transmissões só nos alunos selecionados; nos outros a transmissão continua</property>
+                                <property name="label">Parar transmissões só nos _selecionados</property>
+                                <property name="use_underline">True</property>
+                                <signal name="activate" handler="on_imi_broadcasts_stop_selected_activate" swapped="no"/>
+                              </object>
+                            </child>
+                            <child>
                               <object class="GtkImageMenuItem" id="imi_broadcasts_open_broadcasts_window">
                                 <property name="label" translatable="yes">Open broadcasts window</property>
                                 <property name="can_focus">False</property>
@@ -541,7 +576,7 @@
                                     <property name="can_focus">False</property>
                                     <child>
                                       <object class="GtkImageMenuItem" id="imi_open_terminal_user_locally">
-                                        <property name="label" translatable="yes">User, locally</property>
+                                        <property name="label">Terminal do aluno (na minha tela)</property>
                                         <property name="visible">True</property>
                                         <property name="can_focus">False</property>
                                         <property name="image">img_open_terminal_user_locally</property>
@@ -551,7 +586,7 @@
                                     </child>
                                     <child>
                                       <object class="GtkImageMenuItem" id="imi_open_terminal_root_locally">
-                                        <property name="label" translatable="yes">Root, locally</property>
+                                        <property name="label">Terminal root do aluno (na minha tela)</property>
                                         <property name="visible">True</property>
                                         <property name="can_focus">False</property>
                                         <property name="image">img_open_terminal_root_locally</property>
@@ -561,7 +596,7 @@
                                     </child>
                                     <child>
                                       <object class="GtkImageMenuItem" id="imi_open_terminal_root_remotely">
-                                        <property name="label" translatable="yes">Root, remotely</property>
+                                        <property name="label">Terminal root na tela do aluno</property>
                                         <property name="visible">True</property>
                                         <property name="can_focus">False</property>
                                         <property name="image">img_open_terminal_root_remotely</property>
@@ -720,6 +755,47 @@
                         <signal name="activate" handler="on_imi_clients_information_activate" swapped="no"/>
                       </object>
                     </child>
+                    <child>
+                      <object class="GtkMenuItem" id="imi_clients_diagnose">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="label">_Diagnosticar cliente...</property>
+                        <property name="use_underline">True</property>
+                        <signal name="activate" handler="on_imi_clients_diagnose_activate" swapped="no"/>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkMenuItem" id="imi_clients_reconnect">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="label">_Reconectar sessão</property>
+                        <property name="use_underline">True</property>
+                        <signal name="activate" handler="on_imi_clients_reconnect_activate" swapped="no"/>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkMenuItem" id="mni_settings">
+                <property name="visible">True</property>
+                <property name="can_focus">False</property>
+                <property name="label">Co_nfigurações</property>
+                <property name="use_underline">True</property>
+                <child type="submenu">
+                  <object class="GtkMenu">
+                    <property name="visible">True</property>
+                    <property name="can_focus">False</property>
+                    <child>
+                      <object class="GtkMenuItem" id="imi_settings">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="label">Configurações do _Epoptes...</property>
+                        <property name="use_underline">True</property>
+                        <signal name="activate" handler="on_imi_settings_activate" swapped="no"/>
+                      </object>
+                    </child>
                   </object>
                 </child>
               </object>
@@ -734,6 +810,21 @@
                   <object class="GtkMenu">
                     <property name="visible">True</property>
                     <property name="can_focus">False</property>
+                    <child>
+                      <object class="GtkMenuItem" id="imi_help_manual">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="label">_Manual do VoidBR</property>
+                        <property name="use_underline">True</property>
+                        <signal name="activate" handler="on_imi_help_manual_activate" swapped="no"/>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkSeparatorMenuItem">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                      </object>
+                    </child>
                     <child>
                       <object class="GtkImageMenuItem" id="imi_help_home">
                         <property name="label">gtk-home</property>
@@ -828,127 +919,82 @@
           </packing>
         </child>
         <child>
-          <object class="GtkToolbar">
+          <object class="GtkToolbar" id="tlb_principal">
             <property name="visible">True</property>
             <property name="can_focus">False</property>
             <property name="toolbar_style">icons</property>
+            <style>
+              <class name="epoptes-principal"/>
+            </style>
             <child>
-              <object class="GtkToolButton" id="tlb_session_boot">
+              <object class="GtkToolItem" id="tli_grupo_0">
                 <property name="visible">True</property>
                 <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Boot selected clients (Wake On LAN)</property>
-                <property name="label" translatable="yes">Boot</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_session_boot</property>
-                <signal name="clicked" handler="on_imi_session_boot_activate" swapped="no"/>
-              </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="homogeneous">True</property>
-              </packing>
-            </child>
-            <child>
-              <object class="GtkToolButton" id="tlb_session_logout">
-                <property name="visible">True</property>
-                <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Log out users connected on selected clients</property>
-                <property name="label" translatable="yes">Log out</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_session_logout</property>
-                <signal name="clicked" handler="on_imi_session_logout_activate" swapped="no"/>
-              </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="homogeneous">True</property>
-              </packing>
-            </child>
-            <child>
-              <object class="GtkToolButton" id="tlb_session_reboot">
-                <property name="visible">True</property>
-                <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Reboot the selected clients</property>
-                <property name="label" translatable="yes">Reboot</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_session_reboot</property>
-                <signal name="clicked" handler="on_imi_session_reboot_activate" swapped="no"/>
-              </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="homogeneous">True</property>
-              </packing>
-            </child>
-            <child>
-              <object class="GtkToolButton" id="tlb_session_shutdown">
-                <property name="visible">True</property>
-                <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Shutdown the selected clients</property>
-                <property name="label" translatable="yes">Shutdown</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_session_shutdown</property>
-                <signal name="clicked" handler="on_imi_session_shutdown_activate" swapped="no"/>
-              </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="homogeneous">True</property>
-              </packing>
-            </child>
-            <child>
-              <object class="GtkSeparatorToolItem">
-                <property name="visible">True</property>
-                <property name="can_focus">False</property>
-              </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="homogeneous">False</property>
-              </packing>
-            </child>
-            <child>
-              <object class="GtkToolButton" id="tlb_broadcasts_assist_user">
-                <property name="visible">True</property>
-                <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Take control of the selected user's computer</property>
-                <property name="label" translatable="yes">Assist user</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_broadcasts_assist_user</property>
-                <signal name="clicked" handler="on_imi_broadcasts_assist_user_activate" swapped="no"/>
-              </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="homogeneous">True</property>
-              </packing>
-            </child>
-            <child>
-              <object class="GtkMenuToolButton" id="tlb_broadcasts_broadcast_screen">
-                <property name="visible">True</property>
-                <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Broadcast your screen to the selected clients</property>
-                <property name="label" translatable="yes">Broadcast screen</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_broadcasts_broadcast_screen</property>
-                <signal name="clicked" handler="on_imi_broadcasts_broadcast_screen_fullscreen_activate" swapped="no"/>
-                <child type="menu">
-                  <object class="GtkMenu">
+                <child>
+                  <object class="GtkBox">
                     <property name="visible">True</property>
                     <property name="can_focus">False</property>
+                    <property name="orientation">vertical</property>
                     <child>
-                      <object class="GtkMenuItem" id="tlb_broadcasts_broadcast_screen_fullscreen">
+                      <object class="GtkLabel">
                         <property name="visible">True</property>
                         <property name="can_focus">False</property>
-                        <property name="tooltip_text" translatable="yes">Broadcast your screen to the selected clients, fullscreen</property>
-                        <property name="label" translatable="yes">Broadcast screen (fullscreen)</property>
-                        <property name="use_underline">True</property>
-                        <signal name="activate" handler="on_imi_broadcasts_broadcast_screen_fullscreen_activate" swapped="no"/>
+                        <property name="label">Ver o aluno</property>
+                        <style>
+                          <class name="epoptes-grupo-nome"/>
+                        </style>
                       </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">0</property>
+                      </packing>
                     </child>
                     <child>
-                      <object class="GtkMenuItem" id="tlb_broadcasts_broadcast_screen_windowed">
+                      <object class="GtkToolbar">
                         <property name="visible">True</property>
                         <property name="can_focus">False</property>
-                        <property name="tooltip_text" translatable="yes">Broadcast your screen to the selected clients, in a window</property>
-                        <property name="label" translatable="yes">Broadcast screen (windowed)</property>
-                        <property name="use_underline">True</property>
-                        <signal name="activate" handler="on_imi_broadcasts_broadcast_screen_windowed_activate" swapped="no"/>
+                        <property name="toolbar_style">icons</property>
+                        <property name="show_arrow">False</property>
+                        <style>
+                          <class name="epoptes-grupo"/>
+                        </style>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_broadcasts_monitor_user">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text">Monitorar a tela do usuário selecionado</property>
+                          <property name="label">Monitorar a tela do usuário selecionado</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_broadcasts_monitor_user</property>
+                          <signal name="clicked" handler="on_imi_broadcasts_monitor_user_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_broadcasts_assist_user">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text" translatable="yes">Take control of the selected user's computer</property>
+                          <property name="label" translatable="yes">Assist user</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_broadcasts_assist_user</property>
+                          <signal name="clicked" handler="on_imi_broadcasts_assist_user_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
                       </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">1</property>
+                      </packing>
                     </child>
                   </object>
                 </child>
@@ -959,18 +1005,143 @@
               </packing>
             </child>
             <child>
-              <object class="GtkToolButton" id="tlb_broadcasts_stop_broadcasts">
+              <object class="GtkSeparatorToolItem">
                 <property name="visible">True</property>
                 <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Stop all broadcasts on every client</property>
-                <property name="label" translatable="yes">Stop broadcasts</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_broadcasts_stop_broadcast</property>
-                <signal name="clicked" handler="on_imi_broadcasts_stop_broadcasts_activate" swapped="no"/>
               </object>
               <packing>
                 <property name="expand">False</property>
-                <property name="homogeneous">True</property>
+                <property name="homogeneous">False</property>
+              </packing>
+            </child>
+            <child>
+              <object class="GtkToolItem" id="tli_grupo_1">
+                <property name="visible">True</property>
+                <property name="can_focus">False</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="visible">True</property>
+                    <property name="can_focus">False</property>
+                    <property name="orientation">vertical</property>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="label">Transmitir</property>
+                        <style>
+                          <class name="epoptes-grupo-nome"/>
+                        </style>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">0</property>
+                      </packing>
+                    </child>
+                    <child>
+                      <object class="GtkToolbar">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="toolbar_style">icons</property>
+                        <property name="show_arrow">False</property>
+                        <style>
+                          <class name="epoptes-grupo"/>
+                        </style>
+                      <child>
+                        <object class="GtkMenuToolButton" id="tlb_broadcasts_broadcast_screen">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text" translatable="yes">Broadcast your screen to the selected clients</property>
+                          <property name="label" translatable="yes">Broadcast screen</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_broadcasts_broadcast_screen</property>
+                          <signal name="clicked" handler="on_imi_broadcasts_broadcast_screen_fullscreen_activate" swapped="no"/>
+                          <child type="menu">
+                            <object class="GtkMenu">
+                              <property name="visible">True</property>
+                              <property name="can_focus">False</property>
+                              <child>
+                                <object class="GtkMenuItem" id="tlb_broadcasts_broadcast_screen_fullscreen">
+                                  <property name="visible">True</property>
+                                  <property name="can_focus">False</property>
+                                  <property name="tooltip_text" translatable="yes">Broadcast your screen to the selected clients, fullscreen</property>
+                                  <property name="label" translatable="yes">Broadcast screen (fullscreen)</property>
+                                  <property name="use_underline">True</property>
+                                  <signal name="activate" handler="on_imi_broadcasts_broadcast_screen_fullscreen_activate" swapped="no"/>
+                                </object>
+                              </child>
+                              <child>
+                                <object class="GtkMenuItem" id="tlb_broadcasts_broadcast_screen_windowed">
+                                  <property name="visible">True</property>
+                                  <property name="can_focus">False</property>
+                                  <property name="tooltip_text" translatable="yes">Broadcast your screen to the selected clients, in a window</property>
+                                  <property name="label" translatable="yes">Broadcast screen (windowed)</property>
+                                  <property name="use_underline">True</property>
+                                  <signal name="activate" handler="on_imi_broadcasts_broadcast_screen_windowed_activate" swapped="no"/>
+                                </object>
+                              </child>
+                            </object>
+                          </child>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">False</property>
+                        </packing>
+                      </child>
+                      <child>
+                        <object class="GtkMenuToolButton" id="tlb_broadcasts_stop_broadcasts">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text">Parar todas as transmissões em todos os alunos (a seta ao lado tem a opção de parar só nos selecionados)</property>
+                          <property name="label" translatable="yes">Stop broadcasts</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_broadcasts_stop_broadcast</property>
+                          <signal name="clicked" handler="on_imi_broadcasts_stop_broadcasts_activate" swapped="no"/>
+                          <child type="menu">
+                            <object class="GtkMenu">
+                              <property name="visible">True</property>
+                              <property name="can_focus">False</property>
+                              <child>
+                                <object class="GtkMenuItem" id="tlb_broadcasts_stop_all">
+                                  <property name="visible">True</property>
+                                  <property name="can_focus">False</property>
+                                  <property name="tooltip_text">Parar as transmissões em todos os alunos</property>
+                                  <property name="label">Parar em _todos os alunos</property>
+                                  <property name="use_underline">True</property>
+                                  <signal name="activate" handler="on_imi_broadcasts_stop_broadcasts_activate" swapped="no"/>
+                                </object>
+                              </child>
+                              <child>
+                                <object class="GtkMenuItem" id="tlb_broadcasts_stop_selected">
+                                  <property name="visible">True</property>
+                                  <property name="can_focus">False</property>
+                                  <property name="tooltip_text">Parar as transmissões só nos alunos selecionados; nos outros a transmissão continua</property>
+                                  <property name="label">Parar só nos _selecionados</property>
+                                  <property name="use_underline">True</property>
+                                  <signal name="activate" handler="on_imi_broadcasts_stop_selected_activate" swapped="no"/>
+                                </object>
+                              </child>
+                            </object>
+                          </child>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">False</property>
+                        </packing>
+                      </child>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">1</property>
+                      </packing>
+                    </child>
+                  </object>
+                </child>
+              </object>
+              <packing>
+                <property name="expand">False</property>
+                <property name="homogeneous">False</property>
               </packing>
             </child>
             <child>
@@ -984,33 +1155,126 @@
               </packing>
             </child>
             <child>
-              <object class="GtkToolButton" id="tlb_execute_execute_command">
+              <object class="GtkToolItem" id="tli_grupo_2">
                 <property name="visible">True</property>
                 <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Execute a command on the selected clients</property>
-                <property name="label" translatable="yes">Execute command</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_execute_execute</property>
-                <signal name="clicked" handler="on_imi_execute_execute_command_activate" swapped="no"/>
+                <child>
+                  <object class="GtkBox">
+                    <property name="visible">True</property>
+                    <property name="can_focus">False</property>
+                    <property name="orientation">vertical</property>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="label">Comunicar</property>
+                        <style>
+                          <class name="epoptes-grupo-nome"/>
+                        </style>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">0</property>
+                      </packing>
+                    </child>
+                    <child>
+                      <object class="GtkToolbar">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="toolbar_style">icons</property>
+                        <property name="show_arrow">False</property>
+                        <style>
+                          <class name="epoptes-grupo"/>
+                        </style>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_execute_send_message">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text" translatable="yes">Send a message to the selected clients</property>
+                          <property name="label" translatable="yes">Send message</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_execute_send_message</property>
+                          <signal name="clicked" handler="on_imi_execute_send_message_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_execute_execute_command">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text" translatable="yes">Execute a command on the selected clients</property>
+                          <property name="label" translatable="yes">Execute command</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_execute_execute</property>
+                          <signal name="clicked" handler="on_imi_execute_execute_command_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      <child>
+                        <object class="GtkMenuToolButton" id="tlb_open_terminal_root_remotely">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text">Terminal root do aluno (na minha tela); na setinha, os outros terminais</property>
+                          <property name="label">Terminal root do aluno (na minha tela)</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_open_terminal_root_remotely</property>
+                          <signal name="clicked" handler="on_imi_open_terminal_root_locally_activate" swapped="no"/>
+                          <child type="menu">
+                            <object class="GtkMenu">
+                              <property name="visible">True</property>
+                              <property name="can_focus">False</property>
+                              <child>
+                                <object class="GtkMenuItem" id="tlb_terminal_user_locally">
+                                  <property name="visible">True</property>
+                                  <property name="can_focus">False</property>
+                                  <property name="label">Terminal do aluno (na minha tela)</property>
+                                  <signal name="activate" handler="on_imi_open_terminal_user_locally_activate" swapped="no"/>
+                                </object>
+                              </child>
+                              <child>
+                                <object class="GtkMenuItem" id="tlb_terminal_root_locally">
+                                  <property name="visible">True</property>
+                                  <property name="can_focus">False</property>
+                                  <property name="label">Terminal root do aluno (na minha tela)</property>
+                                  <signal name="activate" handler="on_imi_open_terminal_root_locally_activate" swapped="no"/>
+                                </object>
+                              </child>
+                              <child>
+                                <object class="GtkMenuItem" id="tlb_terminal_root_remotely">
+                                  <property name="visible">True</property>
+                                  <property name="can_focus">False</property>
+                                  <property name="label">Terminal root na tela do aluno</property>
+                                  <signal name="activate" handler="on_imi_open_terminal_root_remotely_activate" swapped="no"/>
+                                </object>
+                              </child>
+                            </object>
+                          </child>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">1</property>
+                      </packing>
+                    </child>
+                  </object>
+                </child>
               </object>
               <packing>
                 <property name="expand">False</property>
-                <property name="homogeneous">True</property>
-              </packing>
-            </child>
-            <child>
-              <object class="GtkToolButton" id="tlb_execute_send_message">
-                <property name="visible">True</property>
-                <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Send a message to the selected clients</property>
-                <property name="label" translatable="yes">Send message</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_execute_send_message</property>
-                <signal name="clicked" handler="on_imi_execute_send_message_activate" swapped="no"/>
-              </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="homogeneous">True</property>
+                <property name="homogeneous">False</property>
               </packing>
             </child>
             <child>
@@ -1024,33 +1288,81 @@
               </packing>
             </child>
             <child>
-              <object class="GtkToolButton" id="tlb_restrictions_lock_screen">
+              <object class="GtkToolItem" id="tli_grupo_3">
                 <property name="visible">True</property>
                 <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Lock screen of the selected clients</property>
-                <property name="label" translatable="yes">Lock screen</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_restrictions_lock_screen</property>
-                <signal name="clicked" handler="on_imi_restrictions_lock_screen_activate" swapped="no"/>
+                <child>
+                  <object class="GtkBox">
+                    <property name="visible">True</property>
+                    <property name="can_focus">False</property>
+                    <property name="orientation">vertical</property>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="label">Restringir</property>
+                        <style>
+                          <class name="epoptes-grupo-nome"/>
+                        </style>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">0</property>
+                      </packing>
+                    </child>
+                    <child>
+                      <object class="GtkToolbar">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="toolbar_style">icons</property>
+                        <property name="show_arrow">False</property>
+                        <style>
+                          <class name="epoptes-grupo"/>
+                        </style>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_restrictions_lock_screen">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text" translatable="yes">Lock screen of the selected clients</property>
+                          <property name="label" translatable="yes">Lock screen</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_restrictions_lock_screen</property>
+                          <signal name="clicked" handler="on_imi_restrictions_lock_screen_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_restrictions_unlock_screen">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text" translatable="yes">Unlock the screen of the selected clients</property>
+                          <property name="label" translatable="yes">Unlock screen</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_restrictions_unlock_screen</property>
+                          <signal name="clicked" handler="on_imi_restrictions_unlock_screen_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">1</property>
+                      </packing>
+                    </child>
+                  </object>
+                </child>
               </object>
               <packing>
                 <property name="expand">False</property>
-                <property name="homogeneous">True</property>
-              </packing>
-            </child>
-            <child>
-              <object class="GtkToolButton" id="tlb_restrictions_unlock_screen">
-                <property name="visible">True</property>
-                <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Unlock the screen of the selected clients</property>
-                <property name="label" translatable="yes">Unlock screen</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_restrictions_unlock_screen</property>
-                <signal name="clicked" handler="on_imi_restrictions_unlock_screen_activate" swapped="no"/>
-              </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="homogeneous">True</property>
+                <property name="homogeneous">False</property>
               </packing>
             </child>
             <child>
@@ -1064,18 +1376,287 @@
               </packing>
             </child>
             <child>
-              <object class="GtkToolButton" id="tlb_clients_information">
+              <object class="GtkToolItem" id="tli_grupo_4">
                 <property name="visible">True</property>
                 <property name="can_focus">False</property>
-                <property name="tooltip_text" translatable="yes">Show information for the selected client</property>
-                <property name="label" translatable="yes">Information</property>
-                <property name="use_underline">True</property>
-                <property name="icon_widget">img_tlb_clients_information</property>
-                <signal name="clicked" handler="on_imi_clients_information_activate" swapped="no"/>
+                <child>
+                  <object class="GtkBox">
+                    <property name="visible">True</property>
+                    <property name="can_focus">False</property>
+                    <property name="orientation">vertical</property>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="label">Cliente</property>
+                        <style>
+                          <class name="epoptes-grupo-nome"/>
+                        </style>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">0</property>
+                      </packing>
+                    </child>
+                    <child>
+                      <object class="GtkToolbar">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="toolbar_style">icons</property>
+                        <property name="show_arrow">False</property>
+                        <style>
+                          <class name="epoptes-grupo"/>
+                        </style>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_clients_information">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text" translatable="yes">Show information for the selected client</property>
+                          <property name="label" translatable="yes">Information</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_clients_information</property>
+                          <signal name="clicked" handler="on_imi_clients_information_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_clients_diagnose">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text">Diagnosticar o cliente selecionado</property>
+                          <property name="label">Diagnosticar o cliente selecionado</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_clients_diagnose</property>
+                          <signal name="clicked" handler="on_imi_clients_diagnose_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_clients_reconnect">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text">Reconectar a sessão do cliente selecionado</property>
+                          <property name="label">Reconectar a sessão do cliente selecionado</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_clients_reconnect</property>
+                          <signal name="clicked" handler="on_imi_clients_reconnect_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">1</property>
+                      </packing>
+                    </child>
+                  </object>
+                </child>
               </object>
               <packing>
                 <property name="expand">False</property>
-                <property name="homogeneous">True</property>
+                <property name="homogeneous">False</property>
+              </packing>
+            </child>
+            <child>
+              <object class="GtkSeparatorToolItem">
+                <property name="visible">True</property>
+                <property name="can_focus">False</property>
+              </object>
+              <packing>
+                <property name="expand">False</property>
+                <property name="homogeneous">False</property>
+              </packing>
+            </child>
+            <child>
+              <object class="GtkToolItem" id="tli_grupo_5">
+                <property name="visible">True</property>
+                <property name="can_focus">False</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="visible">True</property>
+                    <property name="can_focus">False</property>
+                    <property name="orientation">vertical</property>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="label">Energia</property>
+                        <style>
+                          <class name="epoptes-grupo-nome"/>
+                        </style>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">0</property>
+                      </packing>
+                    </child>
+                    <child>
+                      <object class="GtkToolbar">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="toolbar_style">icons</property>
+                        <property name="show_arrow">False</property>
+                        <style>
+                          <class name="epoptes-grupo"/>
+                        </style>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_session_boot">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text" translatable="yes">Boot selected clients (Wake On LAN)</property>
+                          <property name="label" translatable="yes">Boot</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_session_boot</property>
+                          <signal name="clicked" handler="on_imi_session_boot_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_session_logout">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text" translatable="yes">Log out users connected on selected clients</property>
+                          <property name="label" translatable="yes">Log out</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_session_logout</property>
+                          <signal name="clicked" handler="on_imi_session_logout_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_session_reboot">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text" translatable="yes">Reboot the selected clients</property>
+                          <property name="label" translatable="yes">Reboot</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_session_reboot</property>
+                          <signal name="clicked" handler="on_imi_session_reboot_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_session_shutdown">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text" translatable="yes">Shutdown the selected clients</property>
+                          <property name="label" translatable="yes">Shutdown</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_session_shutdown</property>
+                          <signal name="clicked" handler="on_imi_session_shutdown_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">1</property>
+                      </packing>
+                    </child>
+                  </object>
+                </child>
+              </object>
+              <packing>
+                <property name="expand">False</property>
+                <property name="homogeneous">False</property>
+              </packing>
+            </child>
+            <child>
+              <object class="GtkSeparatorToolItem">
+                <property name="visible">True</property>
+                <property name="can_focus">False</property>
+              </object>
+              <packing>
+                <property name="expand">False</property>
+                <property name="homogeneous">False</property>
+              </packing>
+            </child>
+            <child>
+              <object class="GtkToolItem" id="tli_grupo_6">
+                <property name="visible">True</property>
+                <property name="can_focus">False</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="visible">True</property>
+                    <property name="can_focus">False</property>
+                    <property name="orientation">vertical</property>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="label">Epoptes</property>
+                        <style>
+                          <class name="epoptes-grupo-nome"/>
+                        </style>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">0</property>
+                      </packing>
+                    </child>
+                    <child>
+                      <object class="GtkToolbar">
+                        <property name="visible">True</property>
+                        <property name="can_focus">False</property>
+                        <property name="toolbar_style">icons</property>
+                        <property name="show_arrow">False</property>
+                        <style>
+                          <class name="epoptes-grupo"/>
+                        </style>
+                      <child>
+                        <object class="GtkToolButton" id="tlb_settings">
+                          <property name="visible">True</property>
+                          <property name="can_focus">False</property>
+                          <property name="tooltip_text">Configurações do Epoptes</property>
+                          <property name="label">Configurações do Epoptes</property>
+                          <property name="use_underline">True</property>
+                          <property name="icon_widget">img_tlb_settings</property>
+                          <signal name="clicked" handler="on_imi_settings_activate" swapped="no"/>
+                        </object>
+                        <packing>
+                          <property name="expand">False</property>
+                          <property name="homogeneous">True</property>
+                        </packing>
+                      </child>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">1</property>
+                      </packing>
+                    </child>
+                  </object>
+                </child>
+              </object>
+              <packing>
+                <property name="expand">False</property>
+                <property name="homogeneous">False</property>
               </packing>
             </child>
           </object>

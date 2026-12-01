@@ -9,8 +9,12 @@ pkgbase=chili-epoptes
 _reponame=epoptes
 # versao do Epoptes oficial em que a arvore se baseia (vai no titulo da janela)
 _upver=23.08
-pkgver=20261201.0843
-pkgrel=1
+# versao = data e hora em que o pacote e gerado, como no PKGFILE do Void.
+# Exportada para o makepkg, que se roda de novo sob o fakeroot no package(),
+# ler o mesmo valor mesmo se o minuto virar no meio.
+export _quando=${_quando:-$(date +%Y%m%d.%H%M)}
+pkgver=${_quando%.*}
+pkgrel=${_quando#*.}
 pkgdesc='An opensource computer lab management and monitoring tool'
 arch=(any)
 url="https://github.com/voidlinuxbr/${_reponame}"
@@ -52,11 +56,6 @@ _cliente=(
 	usr/share/licenses/epoptes-client
 	usr/share/man/man8/epoptes-client.8
 )
-
-pkgver() {
-	cd "$_reponame"
-	git log -1 --format=%cd --date=format:%Y%m%d.%H%M
-}
 
 # hash dos arquivos do cliente (os do source, com o patch), gravado no
 # VERSION dos dois pacotes: o servidor so mostra "Cliente desatualizado"
@@ -138,7 +137,7 @@ package_chili-epoptes() {
 	done
 	install -Dm644 etc/default/epoptes "${pkgdir}/etc/default/epoptes"
 	# titulo da janela: "VoidBR Epoptes v<_upver> (<versao do pacote>)"
-	printf '%s %s %s\n' "$_upver" "$pkgver" "$(_hash_cliente)" >"${stage}/usr/share/epoptes/VERSION"
+	printf '%s %s.%s %s\n' "$_upver" "$pkgver" "$pkgrel" "$(_hash_cliente)" >"${stage}/usr/share/epoptes/VERSION"
 	# Os arquivos Python estao versionados em usr/lib/python3.14. Se o python
 	# de quem gera o pacote for outro (3.15...), move para o caminho certo.
 	pyver=$(python -c 'import sys; print("python%d.%d" % sys.version_info[:2])')
@@ -196,6 +195,6 @@ package_chili-epoptes-client() {
 	rm -rf "${stage}/usr/sbin"
 	install -Dm644 etc/default/epoptes-client "${pkgdir}/etc/default/epoptes-client"
 	# versao do pacote, para o servidor avisar quando o cliente esta atrasado
-	printf '%s %s %s\n' "$_upver" "$pkgver" "$(_hash_cliente)" >"${stage}/usr/share/epoptes-client/VERSION"
+	printf '%s %s.%s %s\n' "$_upver" "$pkgver" "$pkgrel" "$(_hash_cliente)" >"${stage}/usr/share/epoptes-client/VERSION"
 	_stage_comum "$stage"
 }
