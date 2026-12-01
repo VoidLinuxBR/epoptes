@@ -2537,13 +2537,15 @@ index 557829c..eeadacc 100755
  
  def main():
 diff --git a/usr/share/epoptes/LEIAME.md b/usr/share/epoptes/LEIAME.md
-index ba9679d..de4f198 100644
+index ba9679d..93dba61 100644
 --- a/usr/share/epoptes/LEIAME.md
 +++ b/usr/share/epoptes/LEIAME.md
-@@ -4,6 +4,10 @@ O Epoptes é um programa para administrar e acompanhar um laboratório de inform
+@@ -4,6 +4,12 @@ O Epoptes é um programa para administrar e acompanhar um laboratório de inform
  
  Esta versão é a do Epoptes oficial (epoptes.org) com as mudanças do VoidBR: suporte a Wayland nos clientes, funcionamento com runit (Void) e systemd (Arch/Chili), diagnóstico, selos de estado e outras melhorias descritas abaixo.
  
++No menu Abrir terminal: "Terminal do aluno (na minha tela)" abre na tela do professor um terminal que roda na máquina do aluno, como o usuário logado; "Terminal root do aluno (na minha tela)" é o mesmo, como root; "Terminal root na tela do aluno" abre o terminal de root na própria tela do aluno (para quem está sentado nela). No Epoptes original eram "Usuário, localmente", "Raiz, localmente" e "Raiz, remotamente".
++
 +Os terminais abrem com fundo escuro e fonte maior. O Abrir terminal usa o terminal escolhido em Configurações > Aparência: o padrão é o xfce4-terminal e, sem ele, o xterm; também dá para escolher Konsole, GNOME Terminal, kitty, Alacritty ou foot, se estiverem instalados. A fonte acompanha o zoom da interface (A−/A+) na hora de abrir; no xfce4-terminal, Ctrl + e Ctrl − mudam a fonte com ele já aberto. Nos clientes, o terminal de root e o compartilhado usam o xfce4-terminal e, sem ele, o xterm.
 +
 +A base é o Epoptes oficial do ramo main (23.08 com as correções de 2025: Python 3.13+, portas em sequência para facilitar o firewall, Wake-on-LAN em todas as placas de rede, detecção de CPU e vídeo no Raspberry Pi, entre outras).
@@ -2551,7 +2553,7 @@ index ba9679d..de4f198 100644
  ## Pacotes
  
  | | Void (VoidBR) | Arch (Chili Linux) |
-@@ -68,7 +72,7 @@ Depois, em cada cliente:
+@@ -68,7 +74,7 @@ Depois, em cada cliente:
  Cada cliente abre duas conexões com o servidor:
  
  - **Conexão do root**, pelo serviço (runit ou systemd). Existe desde o boot, mesmo sem ninguém logado. É por ela que funcionam desligar, reiniciar e o terminal de root.
@@ -2560,7 +2562,7 @@ index ba9679d..de4f198 100644
  
  Se só existe a conexão do root, a máquina aparece com o ícone "std" e sem miniatura.
  
-@@ -121,27 +125,27 @@ O aviso "Sessão não conectou" costuma ser o grupo epoptes, o autostart (ou o v
+@@ -121,27 +127,27 @@ O aviso "Sessão não conectou" costuma ser o grupo epoptes, o autostart (ou o v
  
  ### Dica
  
@@ -2583,7 +2585,7 @@ index ba9679d..de4f198 100644
  ### Barra de ferramentas
  
 -Os botões ficam em grupos, com o nome em cima: Ver o aluno (Observar, Assistir), Transmitir (Transmitir tela, Parar), Comunicar (Mensagem, Executar, Terminal root), Restringir (Bloquear, Desbloquear), Cliente (Informações, Diagnosticar, Reconectar sessão), Energia (Ligar, Encerrar sessão, Reiniciar, Desligar) e Epoptes (Configurações). Diagnosticar só fica ativo com uma máquina selecionada; Reconectar sessão, só se ela tiver conexão de sessão.
-+Os botões ficam em grupos, com o nome em cima: Ver o aluno (Monitorar usuário, Auxiliar usuário), Transmitir (Transmitir tela, Parar), Comunicar (Mensagem, Executar, Terminal root), Restringir (Bloquear, Desbloquear), Cliente (Informações, Diagnosticar, Reconectar sessão), Energia (Ligar, Encerrar sessão, Reiniciar, Desligar) e Epoptes (Configurações). Diagnosticar só fica ativo com uma máquina selecionada; Reconectar sessão, só se ela tiver conexão de sessão.
++Os botões ficam em grupos, com o nome em cima: Ver o aluno (Monitorar usuário, Auxiliar usuário), Transmitir (Transmitir tela, Parar), Comunicar (Mensagem, Executar, Terminal root na tela do aluno), Restringir (Bloquear, Desbloquear), Cliente (Informações, Diagnosticar, Reconectar sessão), Energia (Ligar, Encerrar sessão, Reiniciar, Desligar) e Epoptes (Configurações). Diagnosticar só fica ativo com uma máquina selecionada; Reconectar sessão, só se ela tiver conexão de sessão.
  
  A seta ao lado do botão de parar tem duas opções: **Parar em todos os alunos** (o mesmo que clicar no botão) e **Parar só nos selecionados**, em que a transmissão continua nos outros. Quando o último aluno para de receber, o servidor da transmissão desliga sozinho.
  
@@ -2594,7 +2596,7 @@ index ba9679d..de4f198 100644
  
  ### Configurações
  
-@@ -165,12 +169,12 @@ Ajuda > Manual do VoidBR (ou F1) mostra este texto. Ajuda > Sobre mostra os cré
+@@ -165,12 +171,12 @@ Ajuda > Manual do VoidBR (ou F1) mostra este texto. Ajuda > Sobre mostra os cré
  
  ## Suporte a Wayland nos clientes
  
@@ -2609,7 +2611,7 @@ index ba9679d..de4f198 100644
  
  As outras funções (mensagem, bloquear tela, terminal) seguem o Epoptes original e não foram testadas no Wayland.
  
-@@ -180,6 +184,7 @@ No X11, o Epoptes transmite a tela do professor com o x11vnc, que lê a tela do
+@@ -180,6 +186,7 @@ No X11, o Epoptes transmite a tela do professor com o x11vnc, que lê a tela do
  
  1. sobe um servidor VNC local, só de visualização, que lê a tela Wayland:
     - **GNOME**: o servidor VNC do próprio GNOME (gnome-remote-desktop), com uma senha descartável guardada na coleção "session" do chaveiro;
@@ -2617,7 +2619,7 @@ index ba9679d..de4f198 100644
     - **Hyprland, Sway e outros wlroots**: o wayvnc, escutando só em 127.0.0.1;
  2. sobe o x11vnc no modo repetidor (-reflect), que é o único visualizador desse servidor local e repassa a tela a todos os alunos, com a porta e a senha de sempre do Epoptes.
  
-@@ -190,24 +195,30 @@ Os alunos não mudam nada: recebem a transmissão do mesmo jeito que de um profe
+@@ -190,24 +197,30 @@ Os alunos não mudam nada: recebem a transmissão do mesmo jeito que de um profe
  | X11 | x11vnc |
  | GNOME com Wayland | x11vnc, gnome-remote-desktop, libsecret (secret-tool) |
  | Hyprland, Sway e outros wlroots | x11vnc, wayvnc |
@@ -2652,7 +2654,7 @@ index ba9679d..de4f198 100644
  
  No Void, instale com:
  
-@@ -217,7 +228,7 @@ No Arch/Chili eles aparecem como dependências opcionais do chili-epoptes-client
+@@ -217,7 +230,7 @@ No Arch/Chili eles aparecem como dependências opcionais do chili-epoptes-client
  
      sudo pacman -S --asdeps xdg-desktop-portal-gnome gnome-remote-desktop libsecret
  
@@ -2661,7 +2663,7 @@ index ba9679d..de4f198 100644
  
  ### Miniatura: o portal de captura
  
-@@ -230,24 +241,24 @@ Eles não são dependência obrigatória do pacote do cliente, porque só servem
+@@ -230,24 +243,24 @@ Eles não são dependência obrigatória do pacote do cliente, porque só servem
  
    Depois, saia e entre de novo na sessão.
  
@@ -2693,7 +2695,7 @@ index ba9679d..de4f198 100644
  - Para a carteira do KDE nem subir nos clientes que só usam GNOME, tire do PAM do SDDM as linhas do pam_kwallet5, em **/etc/pam.d/sddm** e **/etc/pam.d/sddm-autologin**:
  
          sudo sed -i '/pam_kwallet5\.so/d' /etc/pam.d/sddm /etc/pam.d/sddm-autologin
-@@ -262,7 +273,7 @@ O Observar/Assistir precisa do chaveiro do GNOME (gnome-keyring) rodando, porque
+@@ -262,7 +275,7 @@ O Observar/Assistir precisa do chaveiro do GNOME (gnome-keyring) rodando, porque
  
  ### Outros cuidados
  
@@ -2702,7 +2704,7 @@ index ba9679d..de4f198 100644
  - O visualizador do servidor só recebe a senha sozinho se for o TigerVNC; outros visualizadores pedem a senha.
  - O grdctl (a ferramenta do gnome-remote-desktop) cai com "falha de segmentação" no Void, que não tem systemd. O Epoptes não o usa: configura pelo gsettings e guarda a senha pelo secret-tool.
  
-@@ -271,10 +282,28 @@ O Observar/Assistir precisa do chaveiro do GNOME (gnome-keyring) rodando, porque
+@@ -271,10 +284,28 @@ O Observar/Assistir precisa do chaveiro do GNOME (gnome-keyring) rodando, porque
  | Função | Situação |
  |---|---|
  | Miniatura | funciona, pelo spectacle (testado) |
@@ -2734,7 +2736,7 @@ index ba9679d..de4f198 100644
  
  - Para a miniatura, o cliente precisa do spectacle (dependência do pacote do cliente).
  - Se o portal não oferecer a captura de tela no Plasma, confira se não há um ~/.config/xdg-desktop-portal/portals.conf feito para outro ambiente (por exemplo, com default=gtk;wlr, para o Hyprland). Esse arquivo vale para todos os ambientes e passa por cima do kde-portals.conf do Plasma. Renomeie-o para o nome do ambiente a que se destina (hyprland-portals.conf, sway-portals.conf...) ou remova-o, e saia e entre de novo na sessão.
-@@ -285,7 +314,7 @@ Na máquina do aluno, como usuário, dentro da sessão gráfica:
+@@ -285,7 +316,7 @@ Na máquina do aluno, como usuário, dentro da sessão gráfica:
  
      epoptes-client --check
  
@@ -2743,7 +2745,7 @@ index ba9679d..de4f198 100644
  
  ## Problemas comuns
  
-@@ -301,7 +330,7 @@ Ele confere: arquivos do pacote, serviço habilitado e rodando (runit ou systemd
+@@ -301,7 +332,7 @@ Ele confere: arquivos do pacote, serviço habilitado e rodando (runit ou systemd
  
  **Miniatura falhou.** O motivo aparece na dica. Em Hyprland e Sway é o grim. No GNOME, veja "Miniatura: o portal de captura": falta o xdg-desktop-portal-gnome, a permissão foi negada ou um portals.conf manda o GNOME para outro backend.
  
@@ -4182,7 +4184,7 @@ index cf17ce8..402880d 100644
      trap "on_signal $i" $i
  done
 diff --git a/usr/share/epoptes/epoptes.ui b/usr/share/epoptes/epoptes.ui
-index 5840773..cad34cc 100644
+index 5840773..b846d00 100644
 --- a/usr/share/epoptes/epoptes.ui
 +++ b/usr/share/epoptes/epoptes.ui
 @@ -169,6 +169,31 @@
@@ -4234,6 +4236,33 @@ index 5840773..cad34cc 100644
                              <child>
                                <object class="GtkImageMenuItem" id="imi_broadcasts_open_broadcasts_window">
                                  <property name="label" translatable="yes">Open broadcasts window</property>
+@@ -541,7 +576,7 @@
+                                     <property name="can_focus">False</property>
+                                     <child>
+                                       <object class="GtkImageMenuItem" id="imi_open_terminal_user_locally">
+-                                        <property name="label" translatable="yes">User, locally</property>
++                                        <property name="label">Terminal do aluno (na minha tela)</property>
+                                         <property name="visible">True</property>
+                                         <property name="can_focus">False</property>
+                                         <property name="image">img_open_terminal_user_locally</property>
+@@ -551,7 +586,7 @@
+                                     </child>
+                                     <child>
+                                       <object class="GtkImageMenuItem" id="imi_open_terminal_root_locally">
+-                                        <property name="label" translatable="yes">Root, locally</property>
++                                        <property name="label">Terminal root do aluno (na minha tela)</property>
+                                         <property name="visible">True</property>
+                                         <property name="can_focus">False</property>
+                                         <property name="image">img_open_terminal_root_locally</property>
+@@ -561,7 +596,7 @@
+                                     </child>
+                                     <child>
+                                       <object class="GtkImageMenuItem" id="imi_open_terminal_root_remotely">
+-                                        <property name="label" translatable="yes">Root, remotely</property>
++                                        <property name="label">Terminal root na tela do aluno</property>
+                                         <property name="visible">True</property>
+                                         <property name="can_focus">False</property>
+                                         <property name="image">img_open_terminal_root_remotely</property>
 @@ -720,6 +755,47 @@
                          <signal name="activate" handler="on_imi_clients_information_activate" swapped="no"/>
                        </object>
@@ -4674,8 +4703,8 @@ index 5840773..cad34cc 100644
 +                        <object class="GtkToolButton" id="tlb_open_terminal_root_remotely">
 +                          <property name="visible">True</property>
 +                          <property name="can_focus">False</property>
-+                          <property name="tooltip_text">Abrir um terminal de root no cliente selecionado</property>
-+                          <property name="label">Abrir um terminal de root no cliente selecionado</property>
++                          <property name="tooltip_text">Terminal root na tela do aluno</property>
++                          <property name="label">Terminal root na tela do aluno</property>
 +                          <property name="use_underline">True</property>
 +                          <property name="icon_widget">img_tlb_open_terminal_root_remotely</property>
 +                          <signal name="clicked" handler="on_imi_open_terminal_root_remotely_activate" swapped="no"/>
