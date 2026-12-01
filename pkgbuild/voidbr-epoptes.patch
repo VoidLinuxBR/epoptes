@@ -2746,7 +2746,7 @@ index 557829c..eeadacc 100755
  
  def main():
 diff --git a/usr/share/epoptes/LEIAME.md b/usr/share/epoptes/LEIAME.md
-index ba9679d..144db47 100644
+index ba9679d..552a09d 100644
 --- a/usr/share/epoptes/LEIAME.md
 +++ b/usr/share/epoptes/LEIAME.md
 @@ -4,6 +4,12 @@ O Epoptes é um programa para administrar e acompanhar um laboratório de inform
@@ -2824,7 +2824,7 @@ index ba9679d..144db47 100644
  
 +### Diagnosticar servidor
 +
-+O menu **Configurações > Diagnosticar servidor...** confere o lado do professor, na mesma janela do Diagnosticar cliente: 1. instalação (twistd, socat, x11vnc, vncviewer, openssl), 2. serviço epoptes (habilitado no boot, rodando, escutando na 789 e o socket da interface), 3. certificado (existe e não venceu), 4. o professor no grupo epoptes, 5. o que a transmissão de tela precisa nesta sessão (x11vnc no X11; no Wayland, o servidor VNC do GNOME, o krfb com o patch do VoidBR no Plasma ou o wayvnc nos wlroots) 6. firewall (se há algum ativo e que portas liberar: 789, 5500–5599 e 5900–5999) e 7. a última transmissão no Wayland, com a hora de cada etapa (início, captura pronta, transmitindo), para ver onde está a demora. No aluno, a aba Registros do Diagnosticar cliente mostra a hora em que o visualizador abriu. As regras do firewall só são conferidas rodando com sudo: `sudo sh /usr/share/epoptes/server-check` (com sudo, o grupo e o registro conferidos são os de quem chamou o sudo; a parte da sessão só aparece sem sudo). Firewall ativo que não bloqueia nada na entrada (política ACCEPT, sem regras DROP/REJECT) conta como OK.
++O menu **Configurações > Diagnosticar servidor...** confere o lado do professor, na mesma janela do Diagnosticar cliente: 1. instalação (twistd, socat, x11vnc, vncviewer, openssl), 2. serviço epoptes (habilitado no boot, rodando, escutando na 789 e o socket da interface), 3. certificado (existe e não venceu), 4. o professor no grupo epoptes, 5. o que a transmissão de tela precisa nesta sessão (x11vnc no X11; no Wayland, o servidor VNC do GNOME, o krfb com o patch do VoidBR no Plasma ou o wayvnc nos wlroots) 6. firewall (se há algum ativo e que portas liberar: 789, 5500–5599 e 5900–5999) e 7. a última transmissão no Wayland, com a hora de cada etapa (início, captura pronta, transmitindo), para ver onde está a demora. No aluno, a aba Registros do Diagnosticar cliente mostra a hora em que o visualizador abriu. As regras do firewall só são conferidas rodando com sudo: `sudo sh /usr/share/epoptes/server-check` (com sudo, o grupo e o registro conferidos são os de quem chamou o sudo; a parte da sessão só aparece sem sudo). Só a entrada é conferida (a cadeia INPUT do iptables e as cadeias "hook input" do nftables). Firewall ativo que não bloqueia nada na entrada conta como OK, e também quando os alunos conectados chegam por interfaces liberadas inteiras (como `-A INPUT -i br0 -j ACCEPT` ou a do Tailscale).
 +
  ### Ajuda
  
@@ -5506,15 +5506,15 @@ index 0000000..79739bd
 +</svg>
 diff --git a/usr/share/epoptes/server-check b/usr/share/epoptes/server-check
 new file mode 100755
-index 0000000..c6d9d3e
+index 0000000..fe5d2f2
 --- /dev/null
 +++ b/usr/share/epoptes/server-check
-@@ -0,0 +1,271 @@
+@@ -0,0 +1,288 @@
 +#!/bin/sh
 +#  server-check - diagnostico do servidor do Epoptes (VoidBR patch)
 +#
 +#  Created: ter 01 dez 2026 06:50:00 -04
-+#  Updated: ter 01 dez 2026 07:34:36 -04
++#  Updated: ter 01 dez 2026 07:35:55 -04
 +#
 +#  Confere, na ordem da configuracao, o lado do professor: instalacao, o
 +#  servico epoptes (o daemon), o certificado, o grupo epoptes, o que a
@@ -5525,7 +5525,7 @@ index 0000000..c6d9d3e
 +#  Uso: server-check (como o professor, na sessao grafica; com sudo confere
 +#  tambem as regras do firewall).
 +
-+_VERSION_="1.3.0-20261201"
++_VERSION_="1.4.0-20261201"
 +
 +falhas=0
 +
@@ -5752,13 +5752,30 @@ index 0000000..c6d9d3e
 +        for p in 789 5500 5900; do
 +            echo "$regras" | grep -Eq "(^|[^0-9])$p([^0-9]|$)" || sem="$sem $p"
 +        done
-+        if [ -z "$bloqueia" ]; then
++        # Interfaces liberadas inteiras ("-i br0 -j ACCEPT", em qualquer
++        # cadeia, como a ts-input do Tailscale) e as interfaces por onde os
++        # alunos conectados agora chegam (pela porta 789).
++        livres=$(iptables -S 2>/dev/null |
++            sed -n 's/.* -i \([^ ]*\) -j ACCEPT$/\1/p' | sort -u | tr '\n' ' ')
++        ifaces=$(ss -Htn state established '( sport = :789 )' 2>/dev/null |
++            awk '{ sub(/:[0-9]+$/, "", $4); gsub(/[][]/, "", $4); print $4 }' |
++            sort -u | while read -r ip; do
++                ip route get "$ip" 2>/dev/null |
++                    sed -n 's/.* dev \([^ ]*\).*/\1/p'
++            done | sort -u | tr '\n' ' ')
++        fora=
++        for i in $ifaces; do
++            case " $livres " in *" $i "*) ;; *) fora="$fora $i" ;; esac
++        done
++        if [ -n "$bloqueia" ] && [ -n "$sem" ] && [ -n "$ifaces" ] && [ -z "$fora" ]; then
++            ok "firewall ativo:$ativo; os alunos chegam por ${ifaces% }, liberada(s) inteira(s)"
++        elif [ -z "$bloqueia" ]; then
 +            ok "firewall ativo:$ativo, mas as regras nao bloqueiam nada na entrada"
 +        elif [ -z "$sem" ]; then
 +            ok "firewall ativo:$ativo; as regras citam 789, 5500 e 5900"
 +        else
-+            falha "firewall ativo:$ativo, bloqueando; as regras nao citam:$sem" \
-+                "libere $portas para a rede dos alunos"
++            falha "firewall ativo:$ativo, bloqueando; as regras nao citam:$sem${fora:+ (alunos chegando por:$fora)}" \
++                "libere $portas para a rede dos alunos${fora:+, ou a interface${fora} inteira}"
 +        fi
 +    fi
 +fi
