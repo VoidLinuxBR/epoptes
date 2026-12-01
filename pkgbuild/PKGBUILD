@@ -7,7 +7,7 @@
 pkgname=(chili-epoptes chili-epoptes-client)
 pkgbase=chili-epoptes
 _reponame=epoptes
-pkgver=20261130.2020
+pkgver=20261130.2046
 pkgrel=1
 pkgdesc='An opensource computer lab management and monitoring tool'
 arch=(any)
@@ -36,7 +36,7 @@ source=(
 )
 sha256sums=(
 	'SKIP'
-	'0ff57a0f8c0cf6cd7099d2a54ad496b78f276da710b82dda77d5004ec5b7bca3'
+	'e17c6d00fbce963135295396842a1fb8e8064b4d575ed15249214fa96c78955b'
 )
 
 # arquivos que sao so do cliente (o resto da arvore e do servidor)

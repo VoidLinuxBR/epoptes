@@ -21,7 +21,7 @@ license=(GPL3)
 arch=(any)
 sha256sums=(
 	'SKIP'
-	'0ff57a0f8c0cf6cd7099d2a54ad496b78f276da710b82dda77d5004ec5b7bca3'
+	'e17c6d00fbce963135295396842a1fb8e8064b4d575ed15249214fa96c78955b'
 )
 
 # o que os DOIS usam
