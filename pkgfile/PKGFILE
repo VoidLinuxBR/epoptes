@@ -10,8 +10,9 @@ pkgbase=voidbr-epoptes
 _reponame=epoptes
 # versao do Epoptes oficial em que a arvore se baseia (vai no titulo da janela)
 _upver=23.08
-pkgver=$(date +%Y%m%d)
-pkgrel=$(date +%H%M)
+# trocado pela pkgver() (data e hora do ultimo commit)
+pkgver=0
+pkgrel=1
 pkgdesc='An opensource computer lab management and monitoring tool'
 makedepends=(git python3 python3-distutils-extra intltool patch)
 url="https://github.com/voidlinuxbr/${_reponame}"
@@ -73,6 +74,13 @@ _hash_cliente() {
 	)
 }
 
+# versao = data e hora do ultimo commit do repositorio (voidlinuxbr/epoptes),
+# igual no Void e no Chili: o mesmo commit gera a mesma versao nos dois.
+pkgver() {
+	cd "${srcdir}/${_reponame}"
+	git log -1 --format=%cd --date=format:%Y%m%d.%H%M
+}
+
 prepare() {
 	cd "${srcdir}/${_reponame}"
 	# VoidBR patch (gerado com ./gera-patch.sh, na raiz do repositorio).
@@ -123,7 +131,7 @@ package_voidbr-epoptes() {
 	done
 	find "$DESTDIR" -depth -type d -empty -delete
 	# titulo da janela: "VoidBR Epoptes v<_upver> (<versao do pacote>)"
-	printf '%s %s.%s %s\n' "$_upver" "$pkgver" "$pkgrel" "$(_hash_cliente)" >"$DESTDIR/usr/share/epoptes/VERSION"
+	printf '%s %s %s\n' "$_upver" "$pkgver" "$(_hash_cliente)" >"$DESTDIR/usr/share/epoptes/VERSION"
 
 	# arquivos Python versionados em usr/lib/python3.14; se o python3 de quem
 	# gera o pacote for outro (3.15...), move para o caminho certo.
@@ -172,7 +180,7 @@ package_voidbr-epoptes-client() {
 		cp -a "$p" "$DESTDIR/$p"
 	done
 	# versao do pacote, para o servidor avisar quando o cliente esta atrasado
-	printf '%s %s.%s %s\n' "$_upver" "$pkgver" "$pkgrel" "$(_hash_cliente)" >"$DESTDIR/usr/share/epoptes-client/VERSION"
+	printf '%s %s %s\n' "$_upver" "$pkgver" "$(_hash_cliente)" >"$DESTDIR/usr/share/epoptes-client/VERSION"
 }
 
 #################### hooks comuns (rodam nos dois) ####################
