@@ -2537,7 +2537,7 @@ index 557829c..eeadacc 100755
  
  def main():
 diff --git a/usr/share/epoptes/LEIAME.md b/usr/share/epoptes/LEIAME.md
-index ba9679d..93dba61 100644
+index ba9679d..a350850 100644
 --- a/usr/share/epoptes/LEIAME.md
 +++ b/usr/share/epoptes/LEIAME.md
 @@ -4,6 +4,12 @@ O Epoptes é um programa para administrar e acompanhar um laboratório de inform
@@ -2585,7 +2585,7 @@ index ba9679d..93dba61 100644
  ### Barra de ferramentas
  
 -Os botões ficam em grupos, com o nome em cima: Ver o aluno (Observar, Assistir), Transmitir (Transmitir tela, Parar), Comunicar (Mensagem, Executar, Terminal root), Restringir (Bloquear, Desbloquear), Cliente (Informações, Diagnosticar, Reconectar sessão), Energia (Ligar, Encerrar sessão, Reiniciar, Desligar) e Epoptes (Configurações). Diagnosticar só fica ativo com uma máquina selecionada; Reconectar sessão, só se ela tiver conexão de sessão.
-+Os botões ficam em grupos, com o nome em cima: Ver o aluno (Monitorar usuário, Auxiliar usuário), Transmitir (Transmitir tela, Parar), Comunicar (Mensagem, Executar, Terminal root na tela do aluno), Restringir (Bloquear, Desbloquear), Cliente (Informações, Diagnosticar, Reconectar sessão), Energia (Ligar, Encerrar sessão, Reiniciar, Desligar) e Epoptes (Configurações). Diagnosticar só fica ativo com uma máquina selecionada; Reconectar sessão, só se ela tiver conexão de sessão.
++Os botões ficam em grupos, com o nome em cima: Ver o aluno (Monitorar usuário, Auxiliar usuário), Transmitir (Transmitir tela, Parar), Comunicar (Mensagem, Executar, Terminal: o clique abre o Terminal root do aluno na tela do professor, e a setinha tem as três opções de terminal), Restringir (Bloquear, Desbloquear), Cliente (Informações, Diagnosticar, Reconectar sessão), Energia (Ligar, Encerrar sessão, Reiniciar, Desligar) e Epoptes (Configurações). Diagnosticar só fica ativo com uma máquina selecionada; Reconectar sessão, só se ela tiver conexão de sessão.
  
  A seta ao lado do botão de parar tem duas opções: **Parar em todos os alunos** (o mesmo que clicar no botão) e **Parar só nos selecionados**, em que a transmissão continua nos outros. Quando o último aluno para de receber, o servidor da transmissão desliga sozinho.
  
@@ -4184,7 +4184,7 @@ index cf17ce8..402880d 100644
      trap "on_signal $i" $i
  done
 diff --git a/usr/share/epoptes/epoptes.ui b/usr/share/epoptes/epoptes.ui
-index 5840773..b846d00 100644
+index 5840773..044faee 100644
 --- a/usr/share/epoptes/epoptes.ui
 +++ b/usr/share/epoptes/epoptes.ui
 @@ -169,6 +169,31 @@
@@ -4600,7 +4600,7 @@ index 5840773..b846d00 100644
                </packing>
              </child>
              <child>
-@@ -903,52 +1155,89 @@
+@@ -903,52 +1155,119 @@
                </packing>
              </child>
              <child>
@@ -4700,14 +4700,44 @@ index 5840773..b846d00 100644
 +                        </packing>
 +                      </child>
 +                      <child>
-+                        <object class="GtkToolButton" id="tlb_open_terminal_root_remotely">
++                        <object class="GtkMenuToolButton" id="tlb_open_terminal_root_remotely">
 +                          <property name="visible">True</property>
 +                          <property name="can_focus">False</property>
-+                          <property name="tooltip_text">Terminal root na tela do aluno</property>
-+                          <property name="label">Terminal root na tela do aluno</property>
++                          <property name="tooltip_text">Terminal root do aluno (na minha tela); na setinha, os outros terminais</property>
++                          <property name="label">Terminal root do aluno (na minha tela)</property>
 +                          <property name="use_underline">True</property>
 +                          <property name="icon_widget">img_tlb_open_terminal_root_remotely</property>
-+                          <signal name="clicked" handler="on_imi_open_terminal_root_remotely_activate" swapped="no"/>
++                          <signal name="clicked" handler="on_imi_open_terminal_root_locally_activate" swapped="no"/>
++                          <child type="menu">
++                            <object class="GtkMenu">
++                              <property name="visible">True</property>
++                              <property name="can_focus">False</property>
++                              <child>
++                                <object class="GtkMenuItem" id="tlb_terminal_user_locally">
++                                  <property name="visible">True</property>
++                                  <property name="can_focus">False</property>
++                                  <property name="label">Terminal do aluno (na minha tela)</property>
++                                  <signal name="activate" handler="on_imi_open_terminal_user_locally_activate" swapped="no"/>
++                                </object>
++                              </child>
++                              <child>
++                                <object class="GtkMenuItem" id="tlb_terminal_root_locally">
++                                  <property name="visible">True</property>
++                                  <property name="can_focus">False</property>
++                                  <property name="label">Terminal root do aluno (na minha tela)</property>
++                                  <signal name="activate" handler="on_imi_open_terminal_root_locally_activate" swapped="no"/>
++                                </object>
++                              </child>
++                              <child>
++                                <object class="GtkMenuItem" id="tlb_terminal_root_remotely">
++                                  <property name="visible">True</property>
++                                  <property name="can_focus">False</property>
++                                  <property name="label">Terminal root na tela do aluno</property>
++                                  <signal name="activate" handler="on_imi_open_terminal_root_remotely_activate" swapped="no"/>
++                                </object>
++                              </child>
++                            </object>
++                          </child>
 +                        </object>
 +                        <packing>
 +                          <property name="expand">False</property>
@@ -4723,7 +4753,7 @@ index 5840773..b846d00 100644
                      </child>
                    </object>
                  </child>
-@@ -958,21 +1247,6 @@
+@@ -958,21 +1277,6 @@
                  <property name="homogeneous">False</property>
                </packing>
              </child>
@@ -4745,7 +4775,7 @@ index 5840773..b846d00 100644
              <child>
                <object class="GtkSeparatorToolItem">
                  <property name="visible">True</property>
-@@ -984,39 +1258,180 @@
+@@ -984,39 +1288,180 @@
                </packing>
              </child>
              <child>
@@ -4941,7 +4971,7 @@ index 5840773..b846d00 100644
                </object>
                <packing>
                  <property name="expand">False</property>
-@@ -1024,33 +1439,121 @@
+@@ -1024,33 +1469,121 @@
                </packing>
              </child>
              <child>
@@ -5077,7 +5107,7 @@ index 5840773..b846d00 100644
                </packing>
              </child>
              <child>
-@@ -1064,18 +1567,66 @@
+@@ -1064,18 +1597,66 @@
                </packing>
              </child>
              <child>
