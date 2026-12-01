@@ -3316,10 +3316,10 @@ index 0000000..4d66d43
 +done
 +limpa
 diff --git a/usr/share/epoptes/client-functions b/usr/share/epoptes/client-functions
-index cf17ce8..4034a01 100644
+index cf17ce8..2564beb 100644
 --- a/usr/share/epoptes/client-functions
 +++ b/usr/share/epoptes/client-functions
-@@ -6,6 +6,166 @@
+@@ -6,6 +6,167 @@
  # Implements the client side of the epoptes communications protocol.
  # The daemon reads this file when it starts, and sends it to clients when they
  # connect. The clients actually source it and then wait for further commands.
@@ -3474,7 +3474,8 @@ index cf17ce8..4034a01 100644
 +#     wayvnc, socat, servidor VNC do GNOME, krfb) e a ultima falha da
 +#     miniatura vao para arquivos curtos na pasta de estado da conexao, em
 +#     vez de /dev/null. O diagnose acrescenta as ultimas linhas ao --check,
-+#     e o Diagnosticar cliente do servidor mostra tudo junto.
++#     e o Diagnosticar cliente do servidor mostra tudo junto. Registro longo
++#     mostra o comeco (as horas de cada etapa) e o fim.
 +#
 +# 16. info manda tambem pkgversion: a versao do pacote do cliente, gravada
 +#     pela receita em /usr/share/epoptes-client/VERSION. O servidor compara
@@ -3486,7 +3487,7 @@ index cf17ce8..4034a01 100644
  
  # Dash handles signals a bit differently from bash.
  # We need to trap both 0 and 15 otherwise the trap function isn't called at all.
-@@ -20,8 +180,13 @@ on_signal() {
+@@ -20,8 +181,13 @@ on_signal() {
  
      code="$?"
      trap - 0 15
@@ -3501,7 +3502,7 @@ index cf17ce8..4034a01 100644
          systemctl list-jobs | grep -q 'shutdown.target[[:space:]]*start'; then
          echo "epoptes-client got signal: $1, but system is shutting down" >&5
      else
-@@ -60,16 +225,102 @@ ensure_display() {
+@@ -60,16 +226,109 @@ ensure_display() {
      fi
  }
  
@@ -3533,7 +3534,14 @@ index cf17ce8..4034a01 100644
 +        test -r "$arq" && test -s "$arq" || continue
 +        dono=$(stat -c %U "$arq" 2>/dev/null)
 +        echo "  == ${arq##*/} ($dono, $(date -r "$arq" '+%d/%m %H:%M'))"
-+        tail -n 12 "$arq" | sed 's/^/     /'
++        # O comeco (com as horas de cada etapa) e o fim; o meio e so a
++        # conversa do visualizador.
++        if [ "$(wc -l <"$arq")" -gt 22 ]; then
++            { head -n 10 "$arq"; echo "..."; tail -n 10 "$arq"; } |
++                sed 's/^/     /'
++        else
++            sed 's/^/     /' "$arq"
++        fi
 +        achou=1
 +    done
 +    test -n "$achou" || echo "  [INFO]  nenhum registro ainda nesta maquina"
@@ -3604,7 +3612,7 @@ index cf17ce8..4034a01 100644
      xprop -root -remove "$1"
  }
  
-@@ -139,14 +390,32 @@ info() {
+@@ -139,14 +398,32 @@ info() {
          else
              server_ip=$(getent hosts "$SERVER" | awk '{ print $1; exit }')
              server_ip=${server_ip:-$SERVER}
@@ -3643,7 +3651,7 @@ index cf17ce8..4034a01 100644
              MAC=$(main_mac)
              MAC=${MAC%% *}
              test -n "$MAC" || die "Empty MAC"
-@@ -184,9 +453,239 @@ cpu=$CPU
+@@ -184,9 +461,239 @@ cpu=$CPU
  ram=$RAM
  vga=$VGA
  os=$OS
@@ -3883,7 +3891,7 @@ index cf17ce8..4034a01 100644
  # Execute a command in the background and optionally print its pid.
  # For internal use. Parameters:
  # [-p]   = print the pid.
-@@ -267,17 +766,30 @@ shutdown() {
+@@ -267,17 +774,30 @@ shutdown() {
  # $2 = thumbshot height.
  thumbshot() {
      # TODO: remove compatibility fallback after a few versions
@@ -3916,7 +3924,7 @@ index cf17ce8..4034a01 100644
      fi
  }
  
-@@ -387,19 +899,411 @@ message() {
+@@ -387,19 +907,411 @@ message() {
      fi
  }
  
@@ -4330,7 +4338,7 @@ index cf17ce8..4034a01 100644
  }
  
  # Deactivate the screensaver, in order for the users to watch a broadcast.
-@@ -431,9 +1335,14 @@ receive_broadcast() {
+@@ -431,9 +1343,14 @@ receive_broadcast() {
              VNCVIEWER=${VNCVIEWER##*/}
          fi
      fi
@@ -4346,7 +4354,7 @@ index cf17ce8..4034a01 100644
          case "$VNCVIEWER" in
          realvnc-vnc-viewer)
              if [ -f "/etc/epoptes/vncviewer" ] &&
-@@ -470,14 +1379,14 @@ receive_broadcast() {
+@@ -470,14 +1387,14 @@ receive_broadcast() {
                  -passwd /dev/stdin ${3:+-fullscreen} "$1"
              ;;
          esac
@@ -4363,7 +4371,7 @@ index cf17ce8..4034a01 100644
  
      unset receiving_broadcast
      ensure_display
-@@ -486,11 +1395,29 @@ stop_receptions() {
+@@ -486,11 +1403,29 @@ stop_receptions() {
          kill "$pid"
          xprop_unset EPOPTES_VNCVIEWER_PID
      fi
@@ -4394,7 +4402,7 @@ index cf17ce8..4034a01 100644
  }
  
  # Send a screen session to a host using socat.
-@@ -516,7 +1443,13 @@ TERM=xterm exec socat EXEC:'screen $screen_params',pty,stderr tcp:$1"
+@@ -516,7 +1451,13 @@ TERM=xterm exec socat EXEC:'screen $screen_params',pty,stderr tcp:$1"
  # exit automatically, so tell it to exit as soon as X is unavailable.
  ping() {
      if [ "$UID" -gt 0 ]; then
@@ -4409,7 +4417,7 @@ index cf17ce8..4034a01 100644
      fi
      if [ "$receiving_broadcast" = true ]; then
          reset_screensaver
-@@ -542,6 +1475,29 @@ info
+@@ -542,6 +1483,29 @@ info
  # Prevent dbus from getting autolaunched (issue #66)
  export "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=/dev/null}"
  
