@@ -6,7 +6,6 @@
 Reverse screen sharing using VNC or GNU screen and socat.
 """
 import os
-import shutil
 import signal
 import subprocess
 
@@ -48,16 +47,7 @@ class RemoteAssistance:
 
         share_terminal = self.cmb_method.get_active() != 0
         if share_terminal:
-            # VoidBR patch: xfce4-terminal e, sem ele, o xterm; os dois com
-            # fundo escuro e fonte maior
-            if shutil.which('xfce4-terminal'):
-                cmd = ['xfce4-terminal', '--disable-server', '--color-bg',
-                       '#1e1e2e', '--color-text', '#e6e6e6', '--font',
-                       'Monospace 14', '-x']
-            else:
-                cmd = ['xterm', '-bg', '#1e1e2e', '-fg', '#e6e6e6', '-cr',
-                       '#f5c542', '-fa', 'Monospace', '-fs', '14', '-e']
-            cmd += [os.path.dirname(__file__) +
+            cmd = ['xterm', '-e', os.path.dirname(__file__) +
                    '/share-terminal', self.host]
             subprocess.Popen(cmd)
             self.on_btn_close_clicked(None)

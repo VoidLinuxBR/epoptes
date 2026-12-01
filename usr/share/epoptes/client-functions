@@ -6,169 +6,6 @@
 # Implements the client side of the epoptes communications protocol.
 # The daemon reads this file when it starts, and sends it to clients when they
 # connect. The clients actually source it and then wait for further commands.
-#
-# ============================================================================
-# VoidBR patch - resumo das mudancas (ver comentarios inline em cada funcao
-# para o detalhe de cada uma). Este arquivo roda no SERVIDOR (o epoptesd
-# le e envia o conteudo dele para cada cliente na hora da conexao -
-# ver twisted/plugins/epoptesd.py, filter_bash()) - por isso o patch
-# tem que estar aqui tambem, e nao so no pacote epoptes-client:
-#
-# 1. thumbshot(): removido o bypass que pulava a captura inteira quando
-#    $WAYLAND_DISPLAY estava definido. A captura em si (grim/gdbus/
-#    spectacle conforme o compositor) fica no thumbshot.py, que so
-#    existe no pacote do CLIENTE - aqui so precisava parar de pular
-#    a chamada.
-#
-# 2. wayland_reverse_vnc() (nova) + get_monitored()/get_assisted():
-#    "Observar"/"Assistir" (duplo-clique) usavam x11vnc -connect_or_exit,
-#    que nao existe em Wayland. wayvnc e o equivalente pra compositores
-#    wlroots (Hyprland/Sway), mas so sabe ESCUTAR - nao tem modo de
-#    conectar pra fora. O socat faz essa ponte: disca pro servidor
-#    (a "conexao reversa" que o Epoptes espera) e repassa os bytes pro
-#    wayvnc, que fica escutando so em localhost. Detalhes:
-#      -d            desliga input remoto (so no modo "observar")
-#      -R            desliga o auto-resize do wayvnc; em placas mais
-#                    antigas (driver "radeon", por ex.) o kernel recusa
-#                    o modo customizado que isso gera ("[drm] User-
-#                    defined mode not supported"), derrubando a saida
-#                    no meio da sessao.
-#      host e porta  tem que ir como argumentos SEPARADOS pro wayvnc
-#                    ("host porta", nao "host:porta" numa string so).
-#    So funciona em Hyprland/Sway/wlroots do lado do cliente por
-#    enquanto - GNOME e KDE nao tem equivalente direto ao wayvnc ainda.
-#
-# 3. stop_receptions(): agora tambem mata o processo wayvnc (via
-#    EPOPTES_WAYVNC_PID), alem do que ja matava antes (VNCVIEWER_PID,
-#    que agora e o PID do socat do relay).
-#
-# 4. info(): a deteccao de rota/IP local (ip route get) morria com
-#    "die" na primeira falha, sem retry - diferente da resolucao de
-#    DNS (wait_for_dns(), que ja tinha esse cuidado). Em boot frio,
-#    se o autostart do compositor dispara antes da rede terminar de
-#    subir, isso matava o processo de sessao pra sempre (nao volta
-#    sozinho). Agora tenta por ate ~15 segundos antes de desistir.
-#
-# 5. xprop_set()/xprop_get()/xprop_unset(): guardavam PIDs (wayvnc,
-#    socat, screen-locker) como propriedades da janela raiz do X. Em
-#    Wayland puro (sem Xwayland/xprop) nada era gravado, entao nada era
-#    encerrado depois. Agora, com $WAYLAND_DISPLAY definido, cada valor
-#    vira um arquivo em $XDG_RUNTIME_DIR/epoptes-client/. Em X11 o
-#    comportamento continua o original.
-#
-# 6. ping(): em sessao de usuario, testava se o X estava vivo com xprop
-#    e chamava die "No X" se falhasse - em Wayland puro isso derrubava
-#    a conexao de sessao no primeiro ping. Agora, com $WAYLAND_DISPLAY
-#    definido, testa se o socket do compositor ainda existe. Em X11
-#    continua com xprop, como no original.
-#
-# 7. wayland_reverse_vnc(): quando o socat termina (o servidor fechou o
-#    Observar/Assistir), o wayvnc daquela sessao e encerrado junto, como
-#    o x11vnc -connect_or_exit faz. E o wayvnc usa um socket de controle
-#    proprio (-S), para nao colidir com um wayvnc que o usuario ja tenha
-#    aberto ("Another wayvnc process is already running"), e uma
-#    configuracao vazia propria (-C), para nao herdar senha/erros do
-#    ~/.config/wayvnc/config do usuario. Com wayvnc >= 0.10 usa tambem
-#    -e (--exit-on-disconnect), detectado pelo --help.
-#
-# 8. Para a interface do servidor (selos de estado e "Diagnosticar
-#    cliente"):
-#      info()            manda tambem session= (system/wayland/x11) e
-#                        desktop= ($XDG_CURRENT_DESKTOP).
-#      graphical_users() (nova) na conexao do root, lista os usuarios
-#                        com sessao grafica aberta na maquina - assim o
-#                        servidor sabe quando alguem logou mas a conexao
-#                        da sessao nao veio.
-#      diagnose()        (nova) roda o epoptes-client --check do cliente
-#                        e devolve a saida. Cliente sem --check recebe
-#                        so um aviso (sem o --check, o epoptes-client
-#                        trataria a opcao como nome de servidor e abriria
-#                        outra conexao).
-#      info()            manda tambem vnc= (wayvnc/x11vnc instalados),
-#                        para o servidor avisar antes do Observar/Assistir
-#                        quando o cliente nao tem como atender.
-#      thumbshot()       quando a captura falha, devolve uma linha
-#                        VBR_THUMBSHOT_ERROR=<motivo> em vez de nada, e o
-#                        servidor mostra o motivo no selo e na dica.
-#      reconnect()       (nova) refaz a conexao da sessao: sobe um
-#                        epoptes-client novo, desligado deste, e encerra o
-#                        shell atual com KILL, que nao dispara o
-#                        relancamento do on_signal. Com "drop", so encerra
-#                        (para conexoes duplicadas).
-#
-# 9. Observar/Assistir no GNOME com Wayland: o GNOME nao deixa programas de
-#    fora capturarem a tela (nem wayvnc, nem x11vnc), so o servidor VNC dele
-#    mesmo, o gnome-remote-desktop. gnome_vnc_session() (nova) inicia esse
-#    servidor so durante o Observar/Assistir, numa porta livre, com a senha
-#    que o servidor do Epoptes manda (gravada no chaveiro do GNOME, onde o
-#    gnome-remote-desktop a procura), e faz a ponte com o socat, como no
-#    wayvnc. No fim devolve a configuracao que o usuario tinha.
-#    O grdctl nao e usado: no Void (sem systemd) ele cai com falha de
-#    segmentacao; a configuracao vai pelo gsettings e a senha pelo
-#    secret-tool, na colecao "session" do gnome-keyring (so na memoria,
-#    sempre destrancada), e nao no chaveiro "login": assim nao pede senha
-#    nem com autologin, quando o "login" fica trancado. O GNOME mostra ao
-#    aluno o indicador de tela compartilhada, com um botao de parar.
-#
-# 10. wayland_alive() guarda a identidade do socket do Wayland (inode e hora,
-#     exportada em EPOPTES_WAYLAND_ID) e falha se o socket mudar. Sem isso, depois de sair
-#     e entrar de novo no GNOME, a conexao da sessao antiga se relancava (o
-#     on_signal) e o ping passava, porque o login novo cria outro socket com
-#     o mesmo nome; o servidor via uma sessao duplicada, presa ao ambiente da
-#     sessao que acabou.
-#
-# 11. ensure_gnome_keyring() (nova): no login do SDDM o PAM sobe a carteira
-#     do KDE (ksecretd, pelo pam_kwallet5) e o gnome-keyring (--login), e
-#     quem pegar primeiro o servico de senhas do D-Bus
-#     (org.freedesktop.secrets) fica com ele. Quando era o ksecretd, o
-#     Observar no GNOME pedia a senha da carteira "kdewallet"; e o
-#     gnome-keyring iniciado pelo PAM no autologin nem chegava a pedir o
-#     nome. Na conexao da sessao GNOME (e de novo antes do Observar), se o
-#     dono nao for o gnome-keyring: sem dono, primeiro tenta o --start no
-#     daemon que ja existe (mantem o chaveiro destrancado pelo PAM); se nao
-#     der, ou se o dono for o ksecretd, encerra o ksecretd do usuario e sobe
-#     um gnome-keyring novo com --replace, ja no D-Bus desta sessao.
-#
-# 12. graphical_users() so conta uma sessao grafica se o socket da tela
-#     (Wayland ou X) ainda existir, como o vigia e o epoptes-client --check.
-#     Um processo que sobrou de uma sessao encerrada dava o selo "Sessao nao
-#     conectou" sem ninguem logado.
-#
-# 13. Observar/Assistir no KDE Plasma com Wayland, pelo krfb (o servidor VNC
-#     do KDE). kde_vnc_session() (nova) sobe um krfb so para o
-#     Observar/Assistir, numa porta livre, com a senha que o servidor do
-#     Epoptes manda e com uma configuracao propria (XDG_CONFIG_HOME
-#     temporario, sem tocar no krfbrc nem na carteira do usuario), e faz a
-#     ponte com o socat, como no wayvnc. Antes autoriza o org.kde.krfb no
-#     portal (tabela kde-authorized), para nao aparecer a janela de
-#     permissao; no fim apaga essa autorizacao, se ela nao existia antes.
-#     Precisa do krfb com o patch do VoidBR (pacote krfb do voidbr-pkgmake),
-#     que se identifica no portal como org.kde.krfb mesmo sem systemd. O
-#     krfb escuta em todas as interfaces (nao tem opcao de endereco), mas a
-#     senha muda a cada Observar/Assistir. O Plasma mostra ao aluno o
-#     indicador de tela compartilhada.
-#
-# 14. Terminal de root no cliente (root_term): xfce4-terminal e, sem ele, o
-#     xterm, os dois com fundo escuro e fonte maior (XTERM_ESCURO), em vez do
-#     xterm branco e de letra pequena.
-#
-# 15. Registros (registro, registro_novo, registros_recentes): a saida do
-#     vncviewer da transmissao, do Monitorar/Auxiliar usuario (x11vnc,
-#     wayvnc, socat, servidor VNC do GNOME, krfb) e a ultima falha da
-#     miniatura vao para arquivos curtos na pasta de estado da conexao, em
-#     vez de /dev/null. O diagnose acrescenta as ultimas linhas ao --check,
-#     e o Diagnosticar cliente do servidor mostra tudo junto. Registro longo
-#     mostra o comeco (as horas de cada etapa) e o fim.
-#
-# 16. info manda tambem pkgversion: a versao do pacote do cliente, gravada
-#     pela receita em /usr/share/epoptes-client/VERSION, e clienthash, o
-#     hash dos arquivos do cliente (3o campo). O servidor compara o hash
-#     com o do VERSION dele e mostra o selo "Cliente desatualizado".
-#
-# 17. Transmissao: a espera aleatoria antes de abrir o visualizador cai de
-#     0,5-1 s para 0,1-0,4 s, e cada linha do visualizador no registro
-#     ganha a hora (carimbo), para medir quando a primeira imagem chega.
-# ============================================================================
 
 # Dash handles signals a bit differently from bash.
 # We need to trap both 0 and 15 otherwise the trap function isn't called at all.
@@ -183,13 +20,8 @@ on_signal() {
 
     code="$?"
     trap - 0 15
-    # VoidBR patch: sob runit, quem reinicia o servico do root e o runsv. Se
-    # o shell tambem se relancasse, cada sv stop/restart (ou vservice rm)
-    # deixaria um epoptes-client root orfao, fora do runit.
-    if [ "$runit_supervised" = true ]; then
-        echo "epoptes-client got signal: $1, leaving the restart to runit" >&5
     # Don't relaunch if the system is shutting down
-    elif [ "$UID" -eq 0 ] && [ -d /run/systemd/system ] && [ -x /bin/systemctl ] &&
+    if [ "$UID" -eq 0 ] && [ -d /run/systemd/system ] && [ -x /bin/systemctl ] &&
         systemctl list-jobs | grep -q 'shutdown.target[[:space:]]*start'; then
         echo "epoptes-client got signal: $1, but system is shutting down" >&5
     else
@@ -228,118 +60,16 @@ ensure_display() {
     fi
 }
 
-# VoidBR patch: registros curtos do que roda em segundo plano (transmissao,
-# Monitorar/Auxiliar usuario e miniatura), na pasta de estado da conexao. O
-# Diagnosticar cliente do servidor mostra as ultimas linhas (ver o item 15 no
-# topo). $1 = nome do registro; imprime o caminho do arquivo.
-registro() {
-    echo "$(wayland_state_dir)/$1.log"
-}
-
-# VoidBR patch: comeca um registro novo (apaga o anterior) com data e o que
-# vai rodar. $1 = nome do registro, o resto = a descricao.
-registro_novo() {
-    local arq
-
-    arq=$(registro "$1")
-    shift
-    printf '%s %s\n' "$(date '+%d/%m %H:%M:%S')" "$*" >"$arq" 2>/dev/null
-}
-
-# VoidBR patch: poe a hora (com milesimos) no comeco de cada linha.
-carimbo() {
-    local linha
-
-    while IFS= read -r linha; do
-        printf '%s %s\n' "$(date +%H:%M:%S.%3N)" "$linha"
-    done
-}
-
-# VoidBR patch: as ultimas linhas dos registros, de todas as conexoes desta
-# maquina que este usuario consegue ler (o root le todas). Usado pelo
-# diagnose, para o Diagnosticar cliente do servidor.
-registros_recentes() {
-    local arq dono achou=""
-
-    for arq in /tmp/epoptes-client-*/*.log /run/user/*/epoptes-client/*.log; do
-        test -r "$arq" && test -s "$arq" || continue
-        dono=$(stat -c %U "$arq" 2>/dev/null)
-        echo "  == ${arq##*/} ($dono, $(date -r "$arq" '+%d/%m %H:%M'))"
-        # O comeco (com as horas de cada etapa) e o fim; o meio e so a
-        # conversa do visualizador.
-        if [ "$(wc -l <"$arq")" -gt 40 ]; then
-            { head -n 24 "$arq"; echo "..."; tail -n 10 "$arq"; } |
-                sed 's/^/     /'
-        else
-            sed 's/^/     /' "$arq"
-        fi
-        achou=1
-    done
-    test -n "$achou" || echo "  [INFO]  nenhum registro ainda nesta maquina"
-}
-
-# VoidBR patch: parametros do xterm com fundo escuro e fonte maior, para
-# quem enxerga pouco (o xterm padrao e branco e de letra pequena).
-XTERM_ESCURO="-bg #1e1e2e -fg #e6e6e6 -cr #f5c542 -fa Monospace -fs 14"
-
-# VoidBR patch: diretorio de estado para sessoes Wayland, onde nao existe
-# janela raiz do X para guardar propriedades. Um arquivo por variavel.
-wayland_state_dir() {
-    local dir
-
-    dir="${XDG_RUNTIME_DIR:-/tmp}/epoptes-client"
-    test -n "$XDG_RUNTIME_DIR" || dir="/tmp/epoptes-client-$UID"
-    mkdir -p "$dir" 2>/dev/null && chmod 700 "$dir" 2>/dev/null
-    echo "$dir"
-}
-
-# VoidBR patch: testa se o compositor Wayland desta sessao ainda esta de pe
-# (o socket $WAYLAND_DISPLAY some quando o compositor encerra).
-wayland_alive() {
-    local sock id
-
-    case "$WAYLAND_DISPLAY" in
-    /*) sock=$WAYLAND_DISPLAY ;;
-    *) sock="${XDG_RUNTIME_DIR:-/run/user/$UID}/$WAYLAND_DISPLAY" ;;
-    esac
-    test -S "$sock" || return 1
-    # O socket tem o mesmo nome (wayland-0) a cada login; o que muda e o
-    # arquivo. Guarda a identidade dele no primeiro teste (inode e hora de
-    # criacao, em nanossegundos: o inode sozinho pode ser reaproveitado),
-    # exportada para um epoptes-client relancado pelo on_signal herdar. Se o
-    # socket for outro, esta conexao e de uma sessao que ja acabou (o D-Bus
-    # da sessao antiga pode continuar de pe depois do logout, entao ele nao
-    # serve de teste).
-    id=$(stat -c '%i %z' "$sock" 2>/dev/null) || return 0
-    if [ -z "$EPOPTES_WAYLAND_ID" ]; then
-        export EPOPTES_WAYLAND_ID="$id"
-    elif [ "$id" != "$EPOPTES_WAYLAND_ID" ]; then
-        return 1
-    fi
-}
-
 xprop_set() {
-    if [ -n "$WAYLAND_DISPLAY" ]; then
-        echo "$2" >"$(wayland_state_dir)/$1"
-        return
-    fi
     xprop -root -f "$1" 8u -set "$1" "$2"
 }
 
 xprop_get() {
-    if [ -n "$WAYLAND_DISPLAY" ]; then
-        cat "$(wayland_state_dir)/$1" 2>/dev/null
-        return 0
-    fi
     # xprop -root UNSET_VAR echoes an error message to stdout instead of stderr
     xprop -root "$1" 2>/dev/null | sed 's/^[^=]*//;s/^= "//;s/"$//;s/\\"/"/'
 }
 
 xprop_unset() {
-    if [ -n "$WAYLAND_DISPLAY" ]; then
-        rm -f "$(wayland_state_dir)/$1"
-        return 0
-    fi
     xprop -root -remove "$1"
 }
 
@@ -409,32 +139,14 @@ info() {
         else
             server_ip=$(getent hosts "$SERVER" | awk '{ print $1; exit }')
             server_ip=${server_ip:-$SERVER}
-
-            # VoidBR patch: em boot frio, a rede (rota padrao/DHCP) pode
-            # ainda nao estar de pe quando esta funcao roda pela primeira
-            # vez (ex: autostart do compositor disparando antes da rede
-            # terminar de subir). Em vez de morrer de cara, espera um
-            # pouco e tenta de novo, no mesmo espirito do wait_for_dns()
-            # que ja existe pra resolucao de nome.
-            net_retry=0
-            while :; do
-                read -r def_iface IP <<EOF
-$(ip route get "$server_ip" 2>/dev/null | sed -n 's/.*dev *\([^ ]*\).*src *\([^ ]*\).*/\1 \2/p')
+            read -r def_iface IP <<EOF
+$(ip route get "$server_ip" | sed -n 's/.*dev *\([^ ]*\).*src *\([^ ]*\).*/\1 \2/p')
 EOF
-                test "${def_iface:-lo}" != "lo" || read -r def_iface IP <<EOF
-$(ip route get 192.168.67.0 2>/dev/null | sed -n 's/.*dev *\([^ ]*\).*src *\([^ ]*\).*/\1 \2/p')
+            test "${def_iface:-lo}" != "lo" || read -r def_iface IP <<EOF
+$(ip route get 192.168.67.0 | sed -n 's/.*dev *\([^ ]*\).*src *\([^ ]*\).*/\1 \2/p')
 EOF
-                if [ "${def_iface:-lo}" != "lo" ] && [ -n "$IP" ]; then
-                    break
-                fi
-                net_retry=$((net_retry + 1))
-                if [ "$net_retry" -ge 15 ]; then
-                    test "${def_iface:-lo}" != "lo" || die "Empty def_iface"
-                    test -n "$IP" || die "Empty IP"
-                fi
-                sleep 1
-            done
-
+            test "${def_iface:-lo}" != "lo" || die "Empty def_iface"
+            test -n "$IP" || die "Empty IP"
             MAC=$(main_mac)
             MAC=${MAC%% *}
             test -n "$MAC" || die "Empty MAC"
@@ -472,238 +184,7 @@ cpu=$CPU
 ram=$RAM
 vga=$VGA
 os=$OS
-session=$(session_type)
-desktop=${XDG_CURRENT_DESKTOP:-$DESKTOP_SESSION}
-vnc=$(vnc_servers)
-pkgversion=$(cut -d' ' -f2 /usr/share/epoptes-client/VERSION 2>/dev/null)
-clienthash=$(cut -d' ' -f3 /usr/share/epoptes-client/VERSION 2>/dev/null)
 EOF
-}
-
-# VoidBR patch: servidores VNC instalados, separados por virgula.
-vnc_servers() {
-    local v list
-
-    for v in wayvnc x11vnc; do
-        command -v "$v" >/dev/null 2>&1 && list="${list:+$list,}$v"
-    done
-    # grd: o servidor VNC do GNOME e o secret-tool, para gravar a senha
-    if grd_daemon >/dev/null && command -v secret-tool >/dev/null 2>&1; then
-        list="${list:+$list,}grd"
-    fi
-    # krfb: o servidor VNC do KDE (Plasma com Wayland)
-    command -v krfb >/dev/null 2>&1 && list="${list:+$list,}krfb"
-    echo "$list"
-}
-
-# VoidBR patch: caminho do gnome-remote-desktop-daemon. No Void fica em
-# /usr/libexec; no Arch, o libexec e o proprio /usr/lib.
-grd_daemon() {
-    local f
-
-    for f in /usr/libexec/gnome-remote-desktop-daemon \
-        /usr/lib/gnome-remote-desktop-daemon \
-        /usr/lib/gnome-remote-desktop/gnome-remote-desktop-daemon; do
-        if [ -x "$f" ]; then
-            echo "$f"
-            return 0
-        fi
-    done
-    return 1
-}
-
-# VoidBR patch: sessao grafica GNOME? ($XDG_CURRENT_DESKTOP pode ser uma
-# lista, como "ubuntu:GNOME" ou "GNOME-Classic:GNOME")
-gnome_session() {
-    case ":$XDG_CURRENT_DESKTOP:" in
-    *:GNOME:*) return 0 ;;
-    esac
-    return 1
-}
-
-# VoidBR patch: sessao grafica KDE Plasma?
-kde_session() {
-    case ":$XDG_CURRENT_DESKTOP:" in
-    *:KDE:*) return 0 ;;
-    esac
-    return 1
-}
-
-# VoidBR patch: PID de quem atende o servico de senhas do D-Bus
-# (org.freedesktop.secrets) nesta sessao, ou nada.
-secrets_owner() {
-    dbus-send --session --print-reply --dest=org.freedesktop.DBus \
-        /org/freedesktop/DBus org.freedesktop.DBus.GetConnectionUnixProcessID \
-        string:org.freedesktop.secrets 2>/dev/null | awk '/uint32/ { print $2 }'
-}
-
-# VoidBR patch: o servico de senhas e o gnome-keyring? (o comm vem cortado
-# em 15 letras: gnome-keyring-d)
-gnome_keyring_owner() {
-    local p
-
-    p=$(secrets_owner)
-    [ -n "$p" ] && [ "$(ps -o comm= -p "$p" 2>/dev/null)" = gnome-keyring-d ]
-}
-
-# VoidBR patch: espera ate 5 s o gnome-keyring virar o servico de senhas.
-wait_gnome_keyring() {
-    local tentativa
-
-    tentativa=0
-    while [ "$tentativa" -lt 25 ]; do
-        gnome_keyring_owner && return 0
-        tentativa=$((tentativa + 1))
-        sleep 0.2
-    done
-    return 1
-}
-
-# VoidBR patch: garante o gnome-keyring como servico de senhas na sessao
-# GNOME. Se a carteira do KDE (ksecretd) ganhou a corrida do login, ou se o
-# gnome-keyring do PAM nao pegou o nome, encerra o ksecretd do usuario e sobe
-# um gnome-keyring novo no lugar do antigo (--replace), ja ligado ao D-Bus
-# desta sessao. Espera ate 5 s ele pegar o nome.
-ensure_gnome_keyring() {
-    gnome_keyring_owner && return 0
-    if ! command -v gnome-keyring-daemon >/dev/null 2>&1; then
-        echo "ensure_gnome_keyring: falta o pacote gnome-keyring no cliente" >&5
-        return 1
-    fi
-    # Ninguem atende ainda: pode ser so o autostart do gnome-keyring
-    # (gnome-keyring-secrets.desktop) atrasado. Pede ao daemon que ja existe
-    # que ligue a parte "secrets" e espera ate 5 s; assim, num login com
-    # senha, o chaveiro "login" ja destrancado pelo PAM continua o mesmo.
-    if [ -z "$(secrets_owner)" ]; then
-        gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1
-        wait_gnome_keyring && return 0
-    fi
-    # A carteira do KDE pegou o nome, ou o daemon do PAM nao liga a parte
-    # "secrets" (visto no autologin): sobe um gnome-keyring novo no lugar.
-    pkill -u "$UID" -x ksecretd 2>/dev/null
-    gnome-keyring-daemon --replace --daemonize \
-        --components=pkcs11,secrets,ssh >/dev/null 2>&1
-    wait_gnome_keyring && return 0
-    echo "ensure_gnome_keyring: o gnome-keyring nao assumiu o servico de senhas (org.freedesktop.secrets)" >&5
-    return 1
-}
-
-# VoidBR patch: refaz a conexao da sessao, a pedido do servidor.
-# Parameters:
-# $1 = "drop" para so encerrar esta conexao, sem subir outra.
-reconnect() {
-    if [ "$UID" -eq 0 ]; then
-        echo "reconnect: so na conexao da sessao" >&5
-        return 0
-    fi
-    trap - 0 15
-    if [ "$1" != drop ]; then
-        echo "epoptes-client: reconectando a pedido do servidor" >&5
-        # Espera este shell morrer, para o epoptes-client novo nao ver a
-        # conexao antiga. O setsid desliga o novo deste shell.
-        (
-            sleep 2
-            if command -v setsid >/dev/null 2>&1; then
-                exec setsid epoptes-client $SERVER $PORT </dev/null >&5 2>&1
-            fi
-            exec epoptes-client $SERVER $PORT </dev/null >&5 2>&1
-        ) &
-    else
-        echo "epoptes-client: conexao encerrada a pedido do servidor" >&5
-    fi
-    kill -KILL $$
-}
-
-# VoidBR patch: tipo da conexao, para a interface do servidor.
-session_type() {
-    if [ "$UID" -eq 0 ]; then
-        echo system
-    elif [ -n "$WAYLAND_DISPLAY" ]; then
-        echo wayland
-    elif [ -n "$DISPLAY" ]; then
-        echo x11
-    else
-        echo "${XDG_SESSION_TYPE:-unknown}"
-    fi
-}
-
-# VoidBR patch: usuarios com sessao grafica aberta nesta maquina, separados
-# por virgula. So na conexao do root (precisa ler o environ de todos os
-# processos). Conta quem tem processo com DISPLAY/WAYLAND_DISPLAY e uid de
-# usuario comum (>= UID_MIN), o que deixa de fora o greeter (sddm, gdm...).
-graphical_users() {
-    test "$UID" -eq 0 || return 0
-    graphical_users_list | paste -sd ',' -
-}
-
-# VoidBR patch: um usuario por linha (ver graphical_users). Mesmo criterio do
-# vigia (session-watch) e do epoptes-client --check: um processo de uid comum
-# com WAYLAND_DISPLAY ou DISPLAY=:N no ambiente e o socket dessa tela ainda
-# existindo.
-graphical_users_list() {
-    local uid_min f pid uid vistos amb wd dp rt n
-
-    uid_min=$(awk '$1 == "UID_MIN" { print $2; exit }' /etc/login.defs 2>/dev/null)
-    uid_min=${uid_min:-1000}
-    vistos=" "
-    for f in $(grep -lsa 'DISPLAY=' /proc/[0-9]*/environ 2>/dev/null); do
-        pid=${f#/proc/}
-        pid=${pid%/environ}
-        uid=$(stat -c %u "/proc/$pid" 2>/dev/null) || continue
-        test "$uid" -ge "$uid_min" 2>/dev/null && test "$uid" -lt 65534 || continue
-        case "$vistos" in
-        *" $uid "*) continue ;;
-        esac
-        amb=$(tr '\0' '\n' 2>/dev/null <"$f") || continue
-        wd=$(echo "$amb" | sed -n 's/^WAYLAND_DISPLAY=//p' | head -n 1)
-        dp=$(echo "$amb" | sed -n 's/^DISPLAY=//p' | head -n 1)
-        rt=$(echo "$amb" | sed -n 's/^XDG_RUNTIME_DIR=//p' | head -n 1)
-        rt=${rt:-/run/user/$uid}
-        # O socket da tela tem que existir: um processo que sobrou de uma
-        # sessao que ja acabou (ou um ssh -X, DISPLAY=localhost:10) nao conta.
-        if [ -n "$wd" ]; then
-            case "$wd" in
-            /*) test -S "$wd" ;;
-            *) test -S "$rt/$wd" ;;
-            esac || continue
-        else
-            case "$dp" in
-            :*) ;;
-            *) continue ;;
-            esac
-            n=${dp#:}
-            n=${n%%.*}
-            test -S "/tmp/.X11-unix/X$n" || continue
-        fi
-        vistos="$vistos$uid "
-        stat -c %U "/proc/$pid" 2>/dev/null
-    done | sort -u
-}
-
-# VoidBR patch: "Diagnosticar cliente" da interface do servidor. Roda o
-# epoptes-client --check e devolve a saida. O stdin vai para /dev/null: o
-# stdin deste shell e a propria conexao com o servidor, e o openssl do
-# --check leria os proximos comandos dela.
-diagnose() {
-    local ec
-
-    ec=$(command -v epoptes-client 2>/dev/null)
-    test -n "$ec" || ec=/usr/sbin/epoptes-client
-    if ! grep -qs 'run_check' "$ec"; then
-        echo "  [FALHA] o epoptes-client desta maquina nao tem o --check"
-        echo "          -> atualize o pacote do cliente (voidbr-epoptes-client ou chili-epoptes-client)"
-        return 0
-    fi
-    if command -v timeout >/dev/null 2>&1; then
-        timeout 20 "$ec" --check </dev/null 2>&1
-    else
-        "$ec" --check </dev/null 2>&1
-    fi
-    # VoidBR patch: as ultimas linhas da transmissao, do Monitorar/Auxiliar
-    # usuario e da miniatura, onde aparece o motivo de uma falha
-    echo "6. Ultimos registros (transmissao, Monitorar/Auxiliar usuario, miniatura)"
-    registros_recentes
-    return 0
 }
 
 # Execute a command in the background and optionally print its pid.
@@ -786,30 +267,17 @@ shutdown() {
 # $2 = thumbshot height.
 thumbshot() {
     # TODO: remove compatibility fallback after a few versions
-    # VoidBR patch: thumbshot.py agora sabe capturar em Wayland
-    # (grim/gdbus/spectacle), entao nao pulamos mais o thumbshot
-    # so por causa de WAYLAND_DISPLAY estar definido.
     local executable
 
+    test -z "$WAYLAND_DISPLAY" || return 0
     if [ -f "./thumbshot.py" ]; then
         executable=./thumbshot.py
     else
         executable=./screenshot
     fi
-    # VoidBR patch: guarda o stderr para devolver o motivo da falha. A
-    # imagem continua indo direto para o stdout (o fd 3 so existe aqui).
-    { err=$($executable "$1" "$2" 2>&1 >&3 3>&-); } 3>&1
-    if [ $? -ne 0 ]; then
+    if ! $executable "$1" "$2"; then
         BAD_THUMBSHOTS=$((BAD_THUMBSHOTS + 1))
         echo "$BAD_THUMBSHOTS failed thumbshots so far!" >&5
-        echo "$err" >&5
-        # VoidBR patch: guarda a ultima falha para o Diagnosticar
-        registro_novo miniatura "miniatura falhou ($(id -un), $BAD_THUMBSHOTS falhas ate agora)"
-        echo "$err" | tail -n 8 >>"$(registro miniatura)" 2>/dev/null
-        err=$(echo "$err" | grep . | tail -n 1 | sed 's/^[A-Za-z]*Error: //')
-        echo "VBR_THUMBSHOT_ERROR=${err:-a captura falhou sem mensagem}"
-    elif [ -n "$err" ]; then
-        echo "$err" >&2
     fi
 }
 
@@ -919,411 +387,19 @@ message() {
     fi
 }
 
-# Cria uma "conexao reversa" para um servidor VNC que so sabe escutar
-# (como o wayvnc), replicando o que x11vnc -connect_or_exit faz nativamente:
-# o wayvnc sobe escutando so em localhost, e o socat disca pro servidor
-# (equivalente a "$1" = host:porta do Epoptes) fazendo o bridge dos bytes.
-# Parametros:
-# $1 = host:port do servidor (o "${GUI_IP}:porta" que o Epoptes manda).
-# $2 = "viewonly" (observar, sem controlar) ou "assist" (com controle).
-wayland_reverse_vnc() {
-    local target="$1" mode="$2" wport wpid spid old_pid ctl cfg exitopt
-
-    if ! command -v wayvnc >/dev/null 2>&1; then
-        echo "wayland_reverse_vnc: wayvnc nao encontrado, instale o pacote wayvnc" >&5
-        return 1
-    fi
-    if ! command -v socat >/dev/null 2>&1; then
-        echo "wayland_reverse_vnc: socat nao encontrado" >&5
-        return 1
-    fi
-
-    # Ao contrario do x11vnc -connect_or_exit (que sai sozinho assim que
-    # a conexao cai), o wayvnc fica escutando pra sempre depois que a
-    # sessao termina. Sem isso, cada nova tentativa de Observar/Assistir
-    # deixava mais uma instancia zumbi pra tras, competindo pelo mesmo
-    # recurso de captura de tela do compositor - normalmente so uma
-    # sessao de wlr-screencopy e permitida por vez, entao a segunda
-    # instancia falhava silenciosamente (background() nao verifica se o
-    # processo realmente conseguiu comecar a escutar). Por isso sempre
-    # matamos qualquer sessao anterior antes de abrir uma nova.
-    ensure_display
-    old_pid=$(xprop_get EPOPTES_WAYVNC_PID)
-    test -z "$old_pid" || kill "$old_pid" 2>/dev/null
-    old_pid=$(xprop_get EPOPTES_VNCVIEWER_PID)
-    test -z "$old_pid" || kill "$old_pid" 2>/dev/null
-
-    # Porta livre em localhost, escolhida pelo proprio kernel (porta 0).
-    wport=$(python3 -c '
-import socket
-s = socket.socket()
-s.bind(("127.0.0.1", 0))
-print(s.getsockname()[1])
-s.close()
-' 2>/dev/null)
-    if [ -z "$wport" ]; then
-        echo "wayland_reverse_vnc: nao consegui escolher uma porta livre" >&5
-        return 1
-    fi
-
-    # -R (--disable-resizing): impede o wayvnc de tentar redimensionar
-    # a saida automaticamente para bater com o cliente VNC. Em placas
-    # mais antigas (driver "radeon", por exemplo) o kernel pode recusar
-    # esse modo customizado ("[drm] User-defined mode not supported"),
-    # o que derruba a saida no meio da sessao ("Selected output ...
-    # went away" no log do wayvnc).
-    # -S: socket de controle proprio. Sem isso o wayvnc usa o padrao
-    # ($XDG_RUNTIME_DIR/wayvncctl) e aborta com "Another wayvnc process is
-    # already running" se o usuario ja tiver um wayvnc aberto.
-    ctl="$(wayland_state_dir)/wayvncctl"
-    # -C: configuracao vazia propria. Sem isso o wayvnc le
-    # ~/.config/wayvnc/config do usuario; se ali tiver enable_auth=true o
-    # visualizador do Epoptes (sem senha) nao conecta, e se o arquivo
-    # tiver erro o wayvnc nem sobe.
-    cfg="$(wayland_state_dir)/wayvnc.config"
-    : >"$cfg"
-    # -e (--exit-on-disconnect, wayvnc >= 0.10): o proprio wayvnc encerra
-    # quando o servidor fecha a conexao. Versoes antigas nao tem a opcao;
-    # nelas o relay abaixo e quem encerra o wayvnc.
-    exitopt=""
-    if wayvnc --help 2>&1 | grep -q -- --exit-on-disconnect; then
-        exitopt="-e"
-    fi
-    if [ "$mode" = viewonly ]; then
-        wpid=$(background -p wayvnc -C "$cfg" -S "$ctl" $exitopt -d -R 127.0.0.1 "$wport" \
-            2>>"$(registro monitorar)")
-    else
-        wpid=$(background -p wayvnc -C "$cfg" -S "$ctl" $exitopt -R 127.0.0.1 "$wport" \
-            2>>"$(registro monitorar)")
-    fi
-
-    # Da um tempo pro wayvnc comecar a escutar antes do socat tentar.
-    sleep 0.3
-
-    # Quando o socat termina (servidor fechou o Observar/Assistir), encerra
-    # o wayvnc desta sessao, como o x11vnc -connect_or_exit faria sozinho.
-    spid=$(background -p sh -c 'socat "TCP:$1" "TCP:127.0.0.1:$2"; kill "$3" 2>/dev/null' \
-        epoptes-vnc-relay "$target" "$wport" "$wpid" 2>>"$(registro monitorar)")
-
-    xprop_set EPOPTES_WAYVNC_PID "$wpid"
-    xprop_set EPOPTES_VNCVIEWER_PID "$spid"
-}
-
-# VoidBR patch: Observar/Assistir no GNOME com Wayland, pelo servidor VNC do
-# proprio GNOME (ver o item 9 no topo). Roda em segundo plano, porque gravar
-# a senha pode esperar o usuario destrancar o chaveiro, e este shell nao
-# pode ficar preso (o servidor manda os pings por ele).
-# Parameters:
-# $1 = host:port.
-# $2 = viewonly ou assist.
-# $3 = senha do VNC, gerada pelo servidor do Epoptes.
-gnome_reverse_vnc() {
-    local grd c
-
-    if ! grd=$(grd_daemon); then
-        echo "gnome_reverse_vnc: gnome-remote-desktop nao encontrado, instale o pacote" >&5
-        return 1
-    fi
-    for c in secret-tool socat gsettings ss; do
-        if ! command -v "$c" >/dev/null 2>&1; then
-            echo "gnome_reverse_vnc: $c nao encontrado" >&5
-            return 1
-        fi
-    done
-    if [ -z "$3" ]; then
-        echo "gnome_reverse_vnc: o servidor nao mandou a senha do VNC" >&5
-        return 1
-    fi
-    gnome_vnc_stop
-    background gnome_vnc_session "$grd" "$1" "$2" "$3" 2>>"$(registro monitorar)"
-}
-
-# VoidBR patch: encerra o Observar/Assistir do GNOME em andamento. Basta
-# encerrar o servidor do GNOME: o socat termina junto e o gnome_vnc_session
-# devolve a configuracao e a senha do usuario.
-gnome_vnc_stop() {
-    local pid
-
-    pid=$(xprop_get EPOPTES_GRD_PID)
-    if [ -n "$pid" ] && kill "$pid" 2>/dev/null; then
-        sleep 1
-    fi
-}
-
-# VoidBR patch: uma sessao do Observar/Assistir no GNOME, do comeco ao fim.
-# Parameters: $1 = gnome-remote-desktop-daemon, $2 = host:port,
-# $3 = viewonly ou assist, $4 = senha.
-gnome_vnc_session() {
-    local grd="$1" target="$2" mode="$3" pwd="$4" schema xdg dir port gpid
-    local colecao tentativa k v
-
-    schema=org.gnome.desktop.remote-desktop.vnc
-    xdg=org.gnome.RemoteDesktop.VncCredentials
-    # A senha vai para a colecao "session" do gnome-keyring: fica so na
-    # memoria, esta sempre destrancada e some no logout. O chaveiro "login"
-    # nao e tocado, entao nao aparece pedido de senha nem com autologin
-    # (em que o "login" fica trancado, porque o PAM nao recebe senha).
-    colecao=/org/freedesktop/secrets/collection/session
-    dir=$(wayland_state_dir)
-    # Dois servidores do GNOME na mesma sessao disputam o mesmo nome no
-    # D-Bus; se o usuario ja ligou o compartilhamento de tela, desiste.
-    if pgrep -u "$UID" -f gnome-remote-desktop-daemon >/dev/null; then
-        echo "gnome_vnc_session: o compartilhamento de tela do GNOME ja esta ligado nesta sessao" >&5
-        return 1
-    fi
-    port=$(python3 -c '
-import socket
-s = socket.socket()
-s.bind(("127.0.0.1", 0))
-print(s.getsockname()[1])
-s.close()
-' 2>/dev/null)
-    if [ -z "$port" ]; then
-        echo "gnome_vnc_session: nao consegui escolher uma porta livre" >&5
-        return 1
-    fi
-
-    # A senha tem que ir para o gnome-keyring: e onde o servidor VNC do
-    # GNOME a procura. Se a carteira do KDE tomou o servico de senhas depois
-    # da conexao, devolve ao gnome-keyring antes.
-    ensure_gnome_keyring || return 1
-
-    # Guarda a configuracao que o usuario tinha, para devolver no fim.
-    for k in enable auth-method view-only; do
-        echo "$k $(gsettings get "$schema" "$k")"
-    done >"$dir/grd-settings"
-    # O gnome-remote-desktop guarda a senha como texto de um GVariant de
-    # string, ou seja, entre aspas simples: 'senha'. O atributo epoptes
-    # marca o item, para o clear do fim apagar so o nosso. O timeout evita
-    # ficar preso se o chaveiro nao responder.
-    if ! printf "'%s'" "$pwd" | timeout 60 secret-tool store \
-        --collection="$colecao" --label='GNOME Remote Desktop VNC password' \
-        xdg:schema "$xdg" epoptes 1; then
-        echo "gnome_vnc_session: nao consegui gravar a senha no chaveiro do GNOME (gnome-keyring rodando?)" >&5
-        rm -f "$dir/grd-settings"
-        return 1
-    fi
-    gsettings set "$schema" auth-method "'password'"
-    if [ "$mode" = viewonly ]; then
-        gsettings set "$schema" view-only true
-    else
-        gsettings set "$schema" view-only false
-    fi
-    gsettings set "$schema" enable true
-
-    "$grd" --vnc-port "$port" >"$dir/grd.log" 2>&1 &
-    gpid=$!
-    xprop_set EPOPTES_GRD_PID "$gpid"
-    # Espera ate 10 s o servidor do GNOME comecar a escutar.
-    tentativa=0
-    while [ "$tentativa" -lt 50 ] && kill -0 "$gpid" 2>/dev/null &&
-        ! ss -Hltn "sport = :$port" 2>/dev/null | grep -q .; do
-        tentativa=$((tentativa + 1))
-        sleep 0.2
-    done
-    if kill -0 "$gpid" 2>/dev/null; then
-        # Termina quando o servidor do Epoptes fecha o visualizador, quando o
-        # aluno clica em parar no indicador do GNOME, ou no stop_receptions.
-        socat "TCP:$target" "TCP:127.0.0.1:$port"
-    else
-        echo "gnome_vnc_session: o gnome-remote-desktop nao subiu, veja $dir/grd.log" >&5
-    fi
-
-    kill "$gpid" 2>/dev/null
-    wait "$gpid" 2>/dev/null
-    xprop_unset EPOPTES_GRD_PID
-    while read -r k v; do
-        gsettings set "$schema" "$k" "$v"
-    done <"$dir/grd-settings"
-    rm -f "$dir/grd-settings"
-    timeout 60 secret-tool clear xdg:schema "$xdg" epoptes 1
-}
-
-# VoidBR patch: Observar/Assistir no KDE Plasma com Wayland, pelo krfb (ver o
-# item 13 no topo). Roda em segundo plano: o krfb leva alguns segundos para
-# combinar a captura de tela com o portal, e este shell nao pode ficar preso
-# (o servidor manda os pings por ele).
-# Parameters:
-# $1 = host:port.
-# $2 = viewonly ou assist.
-# $3 = senha do VNC, gerada pelo servidor do Epoptes.
-kde_reverse_vnc() {
-    local c
-
-    for c in krfb socat dbus-send python3 ss; do
-        if ! command -v "$c" >/dev/null 2>&1; then
-            echo "kde_reverse_vnc: $c nao encontrado" >&5
-            return 1
-        fi
-    done
-    if [ -z "$3" ]; then
-        echo "kde_reverse_vnc: o servidor nao mandou a senha do VNC" >&5
-        return 1
-    fi
-    kde_vnc_stop
-    background kde_vnc_session "$1" "$2" "$3" 2>>"$(registro monitorar)"
-}
-
-# VoidBR patch: encerra o Observar/Assistir do KDE em andamento. Basta
-# encerrar o krfb: o socat termina junto e o kde_vnc_session faz a limpeza.
-kde_vnc_stop() {
-    local pid
-
-    pid=$(xprop_get EPOPTES_KRFB_PID)
-    if [ -n "$pid" ] && kill "$pid" 2>/dev/null; then
-        sleep 1
-    fi
-}
-
-# VoidBR patch: chama o PermissionStore do portal ($1 = metodo, o resto vai
-# como argumentos do dbus-send).
-kde_permission_store() {
-    local metodo="$1"
-
-    shift
-    dbus-send --session --print-reply \
-        --dest=org.freedesktop.impl.portal.PermissionStore \
-        /org/freedesktop/impl/portal/PermissionStore \
-        "org.freedesktop.impl.portal.PermissionStore.$metodo" "$@" 2>/dev/null
-}
-
-# VoidBR patch: uma sessao do Observar/Assistir no KDE, do comeco ao fim.
-# Parameters: $1 = host:port, $2 = viewonly ou assist, $3 = senha.
-kde_vnc_session() {
-    local target="$1" mode="$2" pwd="$3" dir cfgdir port kpid tentativa
-    local autorizado=""
-
-    dir=$(wayland_state_dir)
-    cfgdir="$dir/krfb-config"
-    # O krfb e de instancia unica: se o usuario ja tem um aberto, o nosso so
-    # acordaria o dele e sairia.
-    if pgrep -u "$UID" -x krfb >/dev/null; then
-        echo "kde_vnc_session: o krfb ja esta aberto nesta sessao" >&5
-        return 1
-    fi
-    port=$(python3 -c '
-import socket
-s = socket.socket()
-s.bind(("127.0.0.1", 0))
-print(s.getsockname()[1])
-s.close()
-' 2>/dev/null)
-    if [ -z "$port" ]; then
-        echo "kde_vnc_session: nao consegui escolher uma porta livre" >&5
-        return 1
-    fi
-
-    # Configuracao propria do krfb: senhas no krfbrc (noWallet), acesso sem
-    # confirmacao (allowUnattendedAccess) com a senha do Epoptes, a porta
-    # escolhida e sem anuncio na rede. O krfb guarda a senha "embaralhada"
-    # pelo KStringHandler::obscure: cada caractere c acima de "!" vira
-    # 0x1001F - c. O Observar so olha porque o visualizador do servidor
-    # abre em modo so de ver; o krfb nao tem esse modo sem desligar o inicio
-    # automatico do compartilhamento.
-    rm -rf "$cfgdir"
-    mkdir -p "$cfgdir"
-    if ! python3 - "$pwd" "$port" "$cfgdir/krfbrc" <<'EOF'
-import sys
-senha, porta, arquivo = sys.argv[1:4]
-obscura = "".join(c if ord(c) <= 0x21 else chr(0x1001F - ord(c)) for c in senha)
-with open(arquivo, "w", encoding="utf-8") as f:
-    f.write("[MainWindow]\nstartMinimized=true\n\n"
-            "[TCP]\nuseDefaultPort=false\nport=%s\npublishService=false\n\n"
-            "[Security]\nnoWallet=true\nallowDesktopControl=true\n"
-            "allowUnattendedAccess=true\nunattendedPassword=%s\n\n"
-            "[FrameBuffer]\npreferredFrameBufferPlugin=pw\n" % (porta, obscura))
-EOF
-    then
-        echo "kde_vnc_session: nao consegui gravar a configuracao do krfb" >&5
-        rm -rf "$cfgdir"
-        return 1
-    fi
-
-    # Autoriza o krfb no portal, para o Plasma nao perguntar ao aluno.
-    if kde_permission_store Lookup string:kde-authorized string:remote-desktop |
-        grep -q '"org.kde.krfb"'; then
-        autorizado=1
-    fi
-    kde_permission_store SetPermission string:kde-authorized boolean:true \
-        string:remote-desktop string:org.kde.krfb array:string:yes >/dev/null
-
-    XDG_CONFIG_HOME="$cfgdir" krfb --nodialog >"$dir/krfb.log" 2>&1 &
-    kpid=$!
-    xprop_set EPOPTES_KRFB_PID "$kpid"
-    # Espera ate 20 s o krfb comecar a escutar (conversa com o portal antes).
-    tentativa=0
-    while [ "$tentativa" -lt 100 ] && kill -0 "$kpid" 2>/dev/null &&
-        ! ss -Hltn "sport = :$port" 2>/dev/null | grep -q .; do
-        tentativa=$((tentativa + 1))
-        sleep 0.2
-    done
-    # O krfb abre a porta logo ao subir, antes de combinar a captura com o
-    # portal, e ate chegar a primeira imagem a tela dele tem tamanho 0x0: o
-    # TigerVNC que conecta nessa hora cai com "Attempted to configure an
-    # invalid screen layout". Espera ate 15 s o krfb abrir o stream do
-    # PipeWire (a linha do kpipewire no log) e mais 1 s para a primeira
-    # imagem.
-    tentativa=0
-    while [ "$tentativa" -lt 75 ] && kill -0 "$kpid" 2>/dev/null &&
-        ! grep -q kpipewire "$dir/krfb.log" 2>/dev/null; do
-        tentativa=$((tentativa + 1))
-        sleep 0.2
-    done
-    sleep 1
-    if kill -0 "$kpid" 2>/dev/null &&
-        ss -Hltn "sport = :$port" 2>/dev/null | grep -q .; then
-        # Termina quando o servidor do Epoptes fecha o visualizador, quando o
-        # aluno para o compartilhamento, ou no stop_receptions.
-        socat "TCP:$target" "TCP:127.0.0.1:$port"
-    else
-        echo "kde_vnc_session: o krfb nao subiu, veja $dir/krfb.log" >&5
-    fi
-
-    kill "$kpid" 2>/dev/null
-    wait "$kpid" 2>/dev/null
-    xprop_unset EPOPTES_KRFB_PID
-    if [ -z "$autorizado" ]; then
-        kde_permission_store DeletePermission string:kde-authorized \
-            string:remote-desktop string:org.kde.krfb >/dev/null
-    fi
-    rm -rf "$cfgdir"
-}
-
 # Connect to the server to be monitored.
 # Parameters:
 # $1 = host:port.
-# $2 = VoidBR patch: senha do VNC (GNOME e KDE com Wayland usam).
 get_monitored() {
-    registro_novo monitorar "Monitorar usuario: $1 ($(id -un))"
-    if [ -n "$WAYLAND_DISPLAY" ] && gnome_session; then
-        gnome_reverse_vnc "$1" viewonly "$2"
-    elif [ -n "$WAYLAND_DISPLAY" ] && kde_session; then
-        kde_reverse_vnc "$1" viewonly "$2"
-    elif [ -n "$WAYLAND_DISPLAY" ]; then
-        wayland_reverse_vnc "$1" viewonly
-    else
-        background x11vnc -q -nopw -noshm -24to32 -viewonly -connect_or_exit "$1" \
-            2>>"$(registro monitorar)"
-    fi
+    background x11vnc -q -nopw -noshm -24to32 -viewonly -connect_or_exit "$1"
 }
 
 # Connect to the server to get assistance.
 # Parameters:
 # $1 = host:port.
 # $2 = grab keyboard and mouse.
-# $3 = VoidBR patch: senha do VNC (GNOME e KDE com Wayland usam).
 get_assisted() {
-    registro_novo monitorar "Auxiliar usuario: $1 ($(id -un))"
-    if [ -n "$WAYLAND_DISPLAY" ] && gnome_session; then
-        gnome_reverse_vnc "$1" assist "$3"
-    elif [ -n "$WAYLAND_DISPLAY" ] && kde_session; then
-        kde_reverse_vnc "$1" assist "$3"
-    elif [ -n "$WAYLAND_DISPLAY" ]; then
-        wayland_reverse_vnc "$1" assist
-    else
-        background x11vnc -q -nopw -noshm -24to32 ${2:+-grabptr -grabkbd} -connect_or_exit "$1" \
-            2>>"$(registro monitorar)"
-    fi
+    background x11vnc -q -nopw -noshm -24to32 ${2:+-grabptr -grabkbd} -connect_or_exit "$1"
 }
 
 # Deactivate the screensaver, in order for the users to watch a broadcast.
@@ -1341,8 +417,6 @@ reset_screensaver() {
 # $2 = password (encrypted as in ~/.vnc/passwd and octal-escaped).
 # $3 = fullscreen.
 receive_broadcast() {
-    local saida fifo
-
     receiving_broadcast=true
     stop_receptions
     reset_screensaver
@@ -1357,23 +431,9 @@ receive_broadcast() {
             VNCVIEWER=${VNCVIEWER##*/}
         fi
     fi
-    # VoidBR patch: o que o visualizador disser vai para o registro
-    registro_novo transmissao "receber a transmissao de $1 ($VNCVIEWER, $(id -un))"
-    # Cada linha do visualizador ganha a hora (com milesimos), por um fifo,
-    # para o PID guardado continuar sendo o do visualizador.
-    saida=$(registro transmissao)
-    fifo=$(wayland_state_dir)/transmissao.fifo
-    rm -f "$fifo"
-    if mkfifo -m 600 "$fifo" 2>/dev/null; then
-        carimbo <"$fifo" >>"$saida" 2>/dev/null &
-        saida=$fifo
-    fi
     # shellcheck disable=SC2059  # $2 is octal-escaped
     printf "$2" | {
-        # VoidBR patch: espera de 0,1 a 0,4 s (o original e 0,5 a 1 s), so
-        # para os alunos nao conectarem todos no mesmo instante
-        sleep 0.$(($(od -An -N2 -tu2 /dev/urandom) % 30 + 10))
-        echo "abrindo o $VNCVIEWER" >&2
+        sleep 0.$(($(od -An -N2 -tu2 /dev/urandom) % 50 + 50))
         case "$VNCVIEWER" in
         realvnc-vnc-viewer)
             if [ -f "/etc/epoptes/vncviewer" ] &&
@@ -1410,14 +470,14 @@ receive_broadcast() {
                 -passwd /dev/stdin ${3:+-fullscreen} "$1"
             ;;
         esac
-    } >/dev/null 2>>"$saida" &
+    } >/dev/null 2>&1 &
     xprop_set EPOPTES_VNCVIEWER_PID "$!"
 }
 
 # The vnc clients should automatically exit when the server is killed.
 # Unfortunately, that isn't always true, so try to kill them anyway.
 stop_receptions() {
-    local pid wpid
+    local pid
 
     unset receiving_broadcast
     ensure_display
@@ -1426,29 +486,11 @@ stop_receptions() {
         kill "$pid"
         xprop_unset EPOPTES_VNCVIEWER_PID
     fi
-    wpid=$(xprop_get EPOPTES_WAYVNC_PID)
-    if [ -n "$wpid" ]; then
-        kill "$wpid"
-        xprop_unset EPOPTES_WAYVNC_PID
-    fi
-    # VoidBR patch: Observar/Assistir do GNOME (a limpeza fica com ele)
-    wpid=$(xprop_get EPOPTES_GRD_PID)
-    test -z "$wpid" || kill "$wpid" 2>/dev/null
-    # VoidBR patch: Observar/Assistir do KDE (a limpeza fica com ele)
-    wpid=$(xprop_get EPOPTES_KRFB_PID)
-    test -z "$wpid" || kill "$wpid" 2>/dev/null
 }
 
 # Open a root terminal inside the X session.
 root_term() {
-    # VoidBR patch: xfce4-terminal e, sem ele, o xterm; os dois com fundo
-    # escuro e fonte maior (ver XTERM_ESCURO)
-    if command -v xfce4-terminal >/dev/null 2>&1; then
-        background xfce4-terminal --disable-server --color-bg '#1e1e2e' \
-            --color-text '#e6e6e6' --font 'Monospace 14' -x bash -l
-    else
-        background xterm $XTERM_ESCURO -e bash -l
-    fi
+    background xterm -e bash -l
 }
 
 # Send a screen session to a host using socat.
@@ -1474,13 +516,7 @@ TERM=xterm exec socat EXEC:'screen $screen_params',pty,stderr tcp:$1"
 # exit automatically, so tell it to exit as soon as X is unavailable.
 ping() {
     if [ "$UID" -gt 0 ]; then
-        # VoidBR patch: em Wayland puro nao ha X para o xprop testar; ve se
-        # o compositor desta sessao ainda esta de pe. Em X11, o original.
-        if [ -n "$WAYLAND_DISPLAY" ]; then
-            wayland_alive || die "No Wayland"
-        else
-            xprop -root -f EPOPTES_CLIENT 32c -set EPOPTES_CLIENT $$ || die "No X"
-        fi
+        xprop -root -f EPOPTES_CLIENT 32c -set EPOPTES_CLIENT $$ || die "No X"
     fi
     if [ "$receiving_broadcast" = true ]; then
         reset_screensaver
@@ -1505,29 +541,6 @@ info
 
 # Prevent dbus from getting autolaunched (issue #66)
 export "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=/dev/null}"
-
-# VoidBR patch: runit_supervised - descobre, enquanto o socat ainda esta
-# vivo, se ele e filho do runsv (servico runit do root). Calculado aqui, ao
-# carregar, porque no on_signal o socat ja pode ter morrido.
-runit_supervised=false
-if [ "$UID" -eq 0 ]; then
-    _gp=$(ps -o ppid= -p "$PPID" 2>/dev/null | tr -d ' ')
-    if [ -n "$_gp" ] && [ "$(ps -o comm= -p "$_gp" 2>/dev/null)" = runsv ]; then
-        runit_supervised=true
-    fi
-fi
-
-# VoidBR patch: conexao de sessao Wayland que nasceu de um relancamento
-# depois do logout (com o ambiente da sessao que acabou) encerra ja aqui.
-if [ "$UID" -gt 0 ] && [ -n "$WAYLAND_DISPLAY" ]; then
-    wayland_alive || die "No Wayland (sessao encerrada ou de outro login)"
-fi
-
-# VoidBR patch: na sessao GNOME, deixa o gnome-keyring como servico de
-# senhas desde a conexao (ver ensure_gnome_keyring).
-if [ "$UID" -gt 0 ] && gnome_session; then
-    ensure_gnome_keyring
-fi
 
 for i in 0 15; do
     trap "on_signal $i" $i

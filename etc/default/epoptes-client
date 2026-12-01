@@ -12,12 +12,3 @@
 
 # Set Wake On LAN for devices that support it. Comment it out to disable it.
 WOL=g
-
-# VoidBR: ambientes que nao rodam o autostart do XDG (Umbriel, Sway, Hyprland,
-# river, labwc, i3, dwm...) nao sobem sozinhos a conexao da sessao. O servico
-# do cliente (root) vigia as sessoes graficas e, se a conexao da sessao nao
-# aparecer em SESSION_WATCH_GRACE segundos, sobe o epoptes-client como o
-# usuario. Para desligar: SESSION_WATCH=false
-#SESSION_WATCH=true
-#SESSION_WATCH_INTERVAL=10
-#SESSION_WATCH_GRACE=30

@@ -24,8 +24,7 @@ if [ "$1" = "phase2" ]; then
         test "$guard" = "suggested-xterm-parameters" && break
     done
     # Allow the user to define custom XTERM_PARAMS in the environment
-    # VoidBR patch: sem XTERM_PARAMS, fundo escuro e fonte maior
-    exec xterm ${XTERM_PARAMS:--bg #1e1e2e -fg #e6e6e6 -cr #f5c542 -fa Monospace -fs 14} -T "Shared@${hostname}" -geometry "${columns}x${lines}" -e "socat fd:9 stdio,raw,echo=0" 9>&0
+    exec xterm $XTERM_PARAMS -T "Shared@${hostname}" -geometry "${columns}x${lines}" -e "socat fd:9 stdio,raw,echo=0" 9>&0
 elif [ "$#" -gt 0 ]; then
     die "$(usage)"
 fi
