@@ -5506,15 +5506,15 @@ index 0000000..79739bd
 +</svg>
 diff --git a/usr/share/epoptes/server-check b/usr/share/epoptes/server-check
 new file mode 100755
-index 0000000..bd3fcd0
+index 0000000..c6d9d3e
 --- /dev/null
 +++ b/usr/share/epoptes/server-check
-@@ -0,0 +1,262 @@
+@@ -0,0 +1,271 @@
 +#!/bin/sh
 +#  server-check - diagnostico do servidor do Epoptes (VoidBR patch)
 +#
 +#  Created: ter 01 dez 2026 06:50:00 -04
-+#  Updated: ter 01 dez 2026 07:31:34 -04
++#  Updated: ter 01 dez 2026 07:34:36 -04
 +#
 +#  Confere, na ordem da configuracao, o lado do professor: instalacao, o
 +#  servico epoptes (o daemon), o certificado, o grupo epoptes, o que a
@@ -5525,7 +5525,7 @@ index 0000000..bd3fcd0
 +#  Uso: server-check (como o professor, na sessao grafica; com sudo confere
 +#  tambem as regras do firewall).
 +
-+_VERSION_="1.2.0-20261201"
++_VERSION_="1.3.0-20261201"
 +
 +falhas=0
 +
@@ -5726,7 +5726,16 @@ index 0000000..bd3fcd0
 +else
 +    regras=
 +    if [ "$(id -u)" -eq 0 ]; then
-+        regras=$({ nft list ruleset 2>/dev/null; iptables -S 2>/dev/null
++        # So a entrada interessa: a cadeia INPUT do iptables e as cadeias
++        # "hook input" do nftables (o FORWARD com DROP do Docker, por
++        # exemplo, nao atrapalha os alunos).
++        regras=$({ iptables -S INPUT 2>/dev/null
++            nft list ruleset 2>/dev/null | awk '
++                /^[[:space:]]*chain / { bloco = ""; dentro = 1 }
++                dentro { bloco = bloco $0 "\n" }
++                dentro && /^[[:space:]]*}/ {
++                    if (bloco ~ /hook input/) printf "%s", bloco
++                    dentro = 0 }'
 +            ufw status 2>/dev/null; firewall-cmd --list-all 2>/dev/null; })
 +    fi
 +    if [ -z "$regras" ]; then
