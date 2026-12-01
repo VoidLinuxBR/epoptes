@@ -57,6 +57,7 @@ jobs:
         run: |
           find usr -name '*.py' -print0 | xargs -0 python3 -m py_compile
           python3 -m py_compile usr/bin/epoptes
+          python3 -m py_compile usr/share/epoptes/vnc-primeira-imagem
 
       - name: Interfaces GTK carregam
         run: |
