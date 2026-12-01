@@ -9,7 +9,7 @@ pkgbase=chili-epoptes
 _reponame=epoptes
 # versao do Epoptes oficial em que a arvore se baseia (vai no titulo da janela)
 _upver=23.08
-pkgver=20261130.2102
+pkgver=20261130.2111
 pkgrel=1
 pkgdesc='An opensource computer lab management and monitoring tool'
 arch=(any)
@@ -38,7 +38,7 @@ source=(
 )
 sha256sums=(
 	'SKIP'
-	'c0c537b8489b185670cc450ddfa3f4316847e667c42f3939ff17a45ed1e29192'
+	'a014192c5706f664a85da114ec5f0b5e824a9014f50c9f811c655bbdafb5a845'
 )
 
 # arquivos que sao so do cliente (o resto da arvore e do servidor)

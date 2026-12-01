@@ -83,7 +83,7 @@ index a2287d8..8bdc3eb 100755
      path = os.path.expanduser('~/.config')
      if not os.path.isdir(path):
 diff --git a/usr/lib/python3.14/site-packages/epoptes/ui/gui.py b/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
-index a61d639..97e8152 100644
+index a61d639..bc82f31 100644
 --- a/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
 +++ b/usr/lib/python3.14/site-packages/epoptes/ui/gui.py
 @@ -4,9 +4,77 @@
@@ -746,7 +746,7 @@ index a61d639..97e8152 100644
          else:
              # This is a user epoptes-client
              client.add_user(user, name, handle)
-@@ -984,7 +1397,760 @@ class EpoptesGui(object):
+@@ -984,7 +1397,761 @@ class EpoptesGui(object):
              user = row[C_INSTANCE].users[row[C_SESSION_HANDLE]][label]
          else:
              user = ''
@@ -1470,7 +1470,8 @@ index a61d639..97e8152 100644
 +                    buf.insert(buf.get_end_iter(), match.group(3))
 +                elif line.lstrip().startswith('->'):
 +                    buf.insert_with_tags_by_name(end, line, 'hint')
-+                elif i == 0 or line.startswith('Tudo certo'):
++                elif i == 0 or line.startswith('Tudo certo') or \
++                        re.match(r'^\d+\. ', line):
 +                    buf.insert_with_tags_by_name(
 +                        end, line, 'ok' if line.startswith('Tudo') else 'bold')
 +                elif 'problema(s) encontrado(s)' in line:
@@ -1508,7 +1509,7 @@ index a61d639..97e8152 100644
  
      def calculate_label(self, client, username=''):
          """Return the iconview label from a hostname/alias and a username,
-@@ -1035,6 +2201,21 @@ class EpoptesGui(object):
+@@ -1035,6 +2202,21 @@ class EpoptesGui(object):
              del self.current_thumbshots[handle]
          return False
  
@@ -1530,7 +1531,7 @@ index a61d639..97e8152 100644
      def got_thumbshot(self, handle, reply):
          """Callback after running`thumbshot` on a client."""
          for i in self.cstore:
-@@ -1042,11 +2223,21 @@ class EpoptesGui(object):
+@@ -1042,11 +2224,21 @@ class EpoptesGui(object):
                  # Ask for a new thumbshot THUMBSHOT_MS msec after the last one.
                  # So if the client is too stressed and needs e.g. 7 secs to
                  # send a thumbshot, we'll ask for one every 12 secs.
@@ -1554,7 +1555,7 @@ index a61d639..97e8152 100644
                      rowstride, size, pixels = reply.split(b'\n', 2)
                      rowstride = int(rowstride)
 diff --git a/usr/sbin/epoptes-client b/usr/sbin/epoptes-client
-index 89dd6fb..db5fd6b 100755
+index 89dd6fb..923cc34 100755
 --- a/usr/sbin/epoptes-client
 +++ b/usr/sbin/epoptes-client
 @@ -9,8 +9,10 @@
@@ -1591,7 +1592,7 @@ index 89dd6fb..db5fd6b 100755
          fi
          if [ "$delay" -eq 5 ]; then
              echo "Cannot resolve $SERVER, will keep retrying."
-@@ -171,6 +179,318 @@ apply_wol() {
+@@ -171,6 +179,333 @@ apply_wol() {
      done
  }
  
@@ -1643,6 +1644,11 @@ index 89dd6fb..db5fd6b 100755
 +
 +check_info() {
 +    echo "  ${blue}[INFO]${reset}  $*"
++}
++
++# VoidBR patch: titulo de cada etapa do --check, na ordem da configuracao
++check_section() {
++    echo "${bold}$*${reset}"
 +}
 +
 +check_fail() {
@@ -1728,6 +1734,7 @@ index 89dd6fb..db5fd6b 100755
 +    check_colors
 +    echo "${bold}Diagnostico do epoptes-client${reset} (servidor $SERVER:$PORT, uid $UID)"
 +
++    check_section "1. Instalacao"
 +    missing=
 +    for f in _common.py endsession get-display lock.svg lock_screen.py \
 +        message.py receive-terminals remote_assistance.py \
@@ -1741,6 +1748,33 @@ index 89dd6fb..db5fd6b 100755
 +            "reinstale o pacote do cliente (xbps-install -f / pacman -S)"
 +    fi
 +
++    check_section "2. Rede e certificado"
++    if [ -z "$(echo "$SERVER" | tr -d '0-9.')" ] ||
++        getent hosts "$SERVER" >/dev/null; then
++        check_ok "o nome $SERVER resolve: $(getent hosts "$SERVER" | awk '{ print $1; exit }')"
++    else
++        check_fail "o nome $SERVER nao resolve" \
++            "ajuste SERVER= em /etc/default/epoptes-client ou o /etc/hosts"
++    fi
++
++    if [ -s "$servercrt" ]; then
++        check_ok "certificado local em $servercrt"
++    else
++        check_fail "nao existe $servercrt" "rode como root: epoptes-client -c"
++    fi
++
++    remote=$(server_fingerprint)
++    if [ -z "$remote" ]; then
++        check_fail "nao conectou em $SERVER:$PORT" \
++            "servidor desligado, servico epoptes parado, firewall ou rede/VPN"
++    elif [ "$remote" != "$(local_fingerprint)" ]; then
++        check_fail "o certificado do servidor e diferente do local" \
++            "rode como root: epoptes-client -c, e reinicie o servico e a sessao"
++    else
++        check_ok "o servidor responde e o certificado confere"
++    fi
++
++    check_section "3. Servico"
 +    # O processo do root vem do servico. Ele pode estar rodando desde o boot
 +    # e mesmo assim estar desabilitado - ai nao volta no proximo boot.
 +    if [ -d /run/systemd/system ]; then
@@ -1784,31 +1818,20 @@ index 89dd6fb..db5fd6b 100755
 +        esac
 +    fi
 +
-+    if [ -z "$(echo "$SERVER" | tr -d '0-9.')" ] ||
-+        getent hosts "$SERVER" >/dev/null; then
-+        check_ok "o nome $SERVER resolve: $(getent hosts "$SERVER" | awk '{ print $1; exit }')"
-+    else
-+        check_fail "o nome $SERVER nao resolve" \
-+            "ajuste SERVER= em /etc/default/epoptes-client ou o /etc/hosts"
++    if [ "$UID" -eq 0 ]; then
++        if my_boolean_is_true "${SESSION_WATCH:-true}"; then
++            if [ -s /run/epoptes-client/session-watch/pid ] &&
++                kill -0 "$(cat /run/epoptes-client/session-watch/pid)" 2>/dev/null; then
++                check_ok "vigia de sessoes ativo (sobe a conexao da sessao em Umbriel, Sway, Hyprland...)"
++            else
++                check_info "vigia de sessoes nao esta rodando (reinicie o servico epoptes-client)"
++            fi
++        else
++            check_info "vigia de sessoes desligado (SESSION_WATCH=false)"
++        fi
 +    fi
 +
-+    if [ -s "$servercrt" ]; then
-+        check_ok "certificado local em $servercrt"
-+    else
-+        check_fail "nao existe $servercrt" "rode como root: epoptes-client -c"
-+    fi
-+
-+    remote=$(server_fingerprint)
-+    if [ -z "$remote" ]; then
-+        check_fail "nao conectou em $SERVER:$PORT" \
-+            "servidor desligado, servico epoptes parado, firewall ou rede/VPN"
-+    elif [ "$remote" != "$(local_fingerprint)" ]; then
-+        check_fail "o certificado do servidor e diferente do local" \
-+            "rode como root: epoptes-client -c, e reinicie o servico e a sessao"
-+    else
-+        check_ok "o servidor responde e o certificado confere"
-+    fi
-+
++    check_section "4. Conexoes com o servidor"
 +    # Cada conexao do epoptes-client e um processo socat. Ele existe mesmo
 +    # enquanto ainda tenta conectar (tenta de novo a cada 60 s), por isso
 +    # conta os processos, e nao so as conexoes ja estabelecidas.
@@ -1852,16 +1875,7 @@ index 89dd6fb..db5fd6b 100755
 +    fi
 +
 +    if [ "$UID" -eq 0 ]; then
-+        if my_boolean_is_true "${SESSION_WATCH:-true}"; then
-+            if [ -s /run/epoptes-client/session-watch/pid ] &&
-+                kill -0 "$(cat /run/epoptes-client/session-watch/pid)" 2>/dev/null; then
-+                check_ok "vigia de sessoes ativo (sobe a conexao da sessao em Umbriel, Sway, Hyprland...)"
-+            else
-+                check_info "vigia de sessoes nao esta rodando (reinicie o servico epoptes-client)"
-+            fi
-+        else
-+            check_info "vigia de sessoes desligado (SESSION_WATCH=false)"
-+        fi
++        check_section "5. Sessoes graficas"
 +        # Cada sessao grafica aberta precisa da sua conexao (a do
 +        # epoptes-client.desktop do autostart ou a que o vigia sobe); sem ela
 +        # o servidor nao ve o usuario, nem faz miniatura ou Observar.
@@ -1889,6 +1903,7 @@ index 89dd6fb..db5fd6b 100755
 +        done
 +        check_info "rode tambem como usuario, na sessao grafica, para testar a miniatura"
 +    elif [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; then
++        check_section "5. Miniatura"
 +        if err=$(cd "$dir" && ./thumbshot.py 16 12 2>&1 >/dev/null); then
 +            check_ok "miniatura (thumbshot) funciona nesta sessao"
 +        else
@@ -1896,6 +1911,7 @@ index 89dd6fb..db5fd6b 100755
 +                "$(echo "$err" | tail -n 1)"
 +        fi
 +    else
++        check_section "5. Miniatura"
 +        check_info "sem sessao grafica (DISPLAY/WAYLAND_DISPLAY): miniatura nao testada"
 +    fi
 +
@@ -1910,7 +1926,7 @@ index 89dd6fb..db5fd6b 100755
  # Main.
  version
  
-@@ -192,6 +512,10 @@ case "$1" in
+@@ -192,6 +527,10 @@ case "$1" in
      need_certificate=true
      shift
      ;;
@@ -1921,7 +1937,7 @@ index 89dd6fb..db5fd6b 100755
  esac
  
  # Set a reasonable PATH to execute commands or to relaunch epoptes-client.
-@@ -222,6 +546,8 @@ export "PORT=${2:-$PORT}"
+@@ -222,6 +561,8 @@ export "PORT=${2:-$PORT}"
  test -n "$need_certificate" && fetch_certificate
  
  servercrt=/etc/epoptes/server.crt
@@ -1930,7 +1946,7 @@ index 89dd6fb..db5fd6b 100755
  # Don't launch as root on epoptes servers, unless there's a main server
  if [ "$UID" -eq 0 ] && [ $TYPE = "standalone" ] && [ -x /usr/bin/epoptes ]; then
      if [ -s /etc/epoptes/main-server.crt ]; then
-@@ -283,6 +609,21 @@ else
+@@ -283,6 +624,21 @@ else
      cert_param="verify=0"
  fi
  
