@@ -23,7 +23,7 @@ license=(GPL3)
 arch=(any)
 sha256sums=(
 	'SKIP'
-	'9a4a761d9175951f31c606148bf35060fd4235f3686a3fe7ec9ba7cfc86f757f'
+	'c5d2594fe7000c2b2cead1642b0fd58f0483da5e20ccabebcf978339f5210635'
 )
 
 # o que os DOIS usam
@@ -155,6 +155,8 @@ package_voidbr-epoptes-client() {
 		mkdir -p "$DESTDIR/$(dirname "$p")"
 		cp -a "$p" "$DESTDIR/$p"
 	done
+	# versao do pacote, para o servidor avisar quando o cliente esta atrasado
+	printf '%s %s.%s\n' "$_upver" "$pkgver" "$pkgrel" >"$DESTDIR/usr/share/epoptes-client/VERSION"
 }
 
 #################### hooks comuns (rodam nos dois) ####################
