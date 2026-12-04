@@ -39,7 +39,7 @@ source=(
 )
 sha256sums=(
 	'SKIP'
-	'ec8c9ac91a9abd0239e86aee3dfd06a0d7876c45443723dea26a78932fd3aa6e'
+	'781aba1f21dbd8b621b80e1797ba89af297efbd9e6f5ff99fab502c869d319b5'
 )
 
 # arquivos que sao so do cliente (o resto da arvore e do servidor)
@@ -157,12 +157,14 @@ package_chili-epoptes-client() {
 	# grim      -> miniaturas em Hyprland/Sway/river/labwc (wlroots)
 	# wayvnc    -> observar/assistir em Hyprland/Sway/wlroots
 	# spectacle -> miniaturas em KDE Plasma Wayland
+	# libnotify -> notify-send, aviso de teclado e mouse bloqueados
 	# xorg-xprop/xset/xwininfo -> sessoes X11
 	# xorg-xwayland -> o vncviewer (TigerVNC, X11) que recebe a transmissao
 	#                  do professor em sessoes Wayland
 	depends+=(
 		dbus
 		grim
+		libnotify
 		procps-ng
 		python-pillow
 		screen
