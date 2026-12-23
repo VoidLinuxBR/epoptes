@@ -181,6 +181,12 @@ package_voidbr-epoptes-client() {
 		mkdir -p "$DESTDIR/$(dirname "$p")"
 		cp -a "$p" "$DESTDIR/$p"
 	done
+	# No Void /usr/sbin e link para /usr/bin (pacote base-files): um pacote com
+	# usr/sbin troca o link por uma pasta e quebra a atualizacao do base-files.
+	# Quem chama /usr/sbin/epoptes-client continua funcionando pelo link.
+	mkdir -p "$DESTDIR/usr/bin"
+	mv "$DESTDIR/usr/sbin/epoptes-client" "$DESTDIR/usr/bin/" || return 1
+	rmdir "$DESTDIR/usr/sbin" || return 1
 	# versao do pacote, para o servidor avisar quando o cliente esta atrasado
 	printf '%s %s %s\n' "$_upver" "$pkgver" "$(_hash_cliente)" >"$DESTDIR/usr/share/epoptes-client/VERSION"
 }
