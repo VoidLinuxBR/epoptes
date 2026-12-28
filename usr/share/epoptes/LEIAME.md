@@ -92,9 +92,9 @@ Com o vigia desligado, a alternativa é pôr o epoptes-client no autostart do pr
 
 | Ambiente | Arquivo | Linha |
 |---|---|---|
-| Umbriel | ~/.config/umbriel/config.toml | na tabela [general]: autostart = ["/usr/sbin/epoptes-client"] |
-| Hyprland | ~/.config/hypr/hyprland.conf | exec-once = /usr/sbin/epoptes-client |
-| Sway / i3 | ~/.config/sway/config, ~/.config/i3/config | exec /usr/sbin/epoptes-client |
+| Umbriel | ~/.config/umbriel/config.toml | na tabela [general]: autostart = ["/usr/bin/epoptes-client"] |
+| Hyprland | ~/.config/hypr/hyprland.conf | exec-once = /usr/bin/epoptes-client |
+| Sway / i3 | ~/.config/sway/config, ~/.config/i3/config | exec /usr/bin/epoptes-client |
 
 ## Usando a janela principal
 
